@@ -23,7 +23,7 @@ class PoslovniPartnerKontaktImport implements ToCollection, WithHeadingRow, Skip
 
     private int $partnersCreated = 0;
 
-    private int $partnersUpdated = 0;
+    private int $partnersSkipped = 0;
 
     private int $contactsCreated = 0;
 
@@ -61,8 +61,8 @@ class PoslovniPartnerKontaktImport implements ToCollection, WithHeadingRow, Skip
                 $partnerStatus = $this->s($row['partner_status'] ?? null);
                 $partnerStatusKomentar = $this->s($row['partner_status_komentar'] ?? null);
 
-                if ($partnerNaziv === '' || $partnerMesto === '' || $partnerDrzava === '' || $partnerPib === '' || $partnerIdent === '') {
-                    $this->errors[] = ['row' => $rowNumber, 'error' => 'Nedostaju obavezna polja partnera (naziv/mesto/drzava/pib/identifikacioni_broj).'];
+                if ($partnerNaziv === '' && $partnerPib === '') {
+                    $this->errors[] = ['row' => $rowNumber, 'error' => 'Red nema ni naziv ni PIB/OIB, pa partner ne može da se prepozna.'];
                     continue;
                 }
 
@@ -97,29 +97,47 @@ class PoslovniPartnerKontaktImport implements ToCollection, WithHeadingRow, Skip
                     continue;
                 }
 
-                $lookup = ['pib' => $partnerPib];
-                if ($partnerPib === '') {
-                    $lookup = ['naziv' => $partnerNaziv];
-                }
-
-                $data = [
+                $filled = [
                     'naziv' => $partnerNaziv,
-                    'email' => $partnerEmail !== '' ? $partnerEmail : null,
-                    'pib' => $partnerPib !== '' ? $partnerPib : null,
+                    'email' => $partnerEmail,
+                    'pib' => $partnerPib,
                     'identifikacioni_broj' => $partnerIdent,
                     'mesto' => $partnerMesto,
                     'drzava' => $partnerDrzava,
-                    'tip' => $partnerTip !== '' ? $partnerTip : null,
-                    'tip_partnera' => $tipResolved['ok'] !== [] ? $tipResolved['ok'] : null,
-                    'delatnost' => $delatnostResolved['ok'] !== [] ? $delatnostResolved['ok'] : null,
-                    'primarna_delatnost' => $primarnaDelatnost !== '' ? $primarnaDelatnost : null,
-                    'partner_status' => $partnerStatus !== '' ? $partnerStatus : null,
-                    'partner_status_komentar' => $partnerStatusKomentar !== '' ? $partnerStatusKomentar : null,
-                    'subcategory_id' => $subcategoryId,
-                    'broj_dana_placanja' => $brojDanaPlacanja,
-                    'datum_placanja' => $datumPlacanja,
+                    'primarna_delatnost' => $primarnaDelatnost,
+                    'partner_status' => $partnerStatus,
+                    'partner_status_komentar' => $partnerStatusKomentar,
+                ];
+                $data = [
                     'user_id' => $this->actorUserId,
                 ];
+                foreach ($filled as $field => $value) {
+                    if ($value === '') {
+                        continue;
+                    }
+                    $data[$field] = $value;
+                }
+                if ($partnerPib !== '') {
+                    $data['pib'] = $partnerPib;
+                }
+                if ($partnerTip !== '') {
+                    $data['tip'] = $partnerTip;
+                }
+                if ($tipResolved['ok'] !== []) {
+                    $data['tip_partnera'] = $tipResolved['ok'];
+                }
+                if ($delatnostResolved['ok'] !== []) {
+                    $data['delatnost'] = $delatnostResolved['ok'];
+                }
+                if ($subcategoryId !== null) {
+                    $data['subcategory_id'] = $subcategoryId;
+                }
+                if ($brojDanaPlacanja !== null) {
+                    $data['broj_dana_placanja'] = $brojDanaPlacanja;
+                }
+                if ($datumPlacanja !== null) {
+                    $data['datum_placanja'] = $datumPlacanja;
+                }
 
                 if ($this->canImportResearchFields) {
                     $prihod = $this->decimalOrNull($row['partner_prihod_2025'] ?? $row['prihod_2025'] ?? null);
@@ -128,23 +146,24 @@ class PoslovniPartnerKontaktImport implements ToCollection, WithHeadingRow, Skip
                     $data['broj_zaposlenih'] = $brojZaposlenih;
                 }
 
-                $partner = PoslovniPartner::query()->where($lookup)->first();
+                $partner = $this->existingPartner($partnerPib, $partnerNaziv, $partnerDrzava);
                 if ($partner) {
-                    $before = $this->activity->partnerSnapshot($partner);
-                    $partner->fill($data);
-                    $partner->save();
-                    $partner->refresh();
-                    $changes = $this->activity->diffAttributes(
-                        $before,
-                        $this->activity->partnerSnapshot($partner)
-                    );
-                    if ($changes !== []) {
-                        $this->activity->log($partner, 'import', 'Ažuriranje partnera preko Excel importa', [
-                            'changes' => $changes,
-                        ], null, $this->actorUserId);
-                    }
-                    $this->partnersUpdated++;
+                    $this->partnersSkipped++;
+                    $oznaka = PoslovniPartner::poreznaOznaka($partnerDrzava);
+                    $this->errors[] = [
+                        'row' => $rowNumber,
+                        'error' => $partnerPib !== ''
+                            ? 'Partner sa istim '.$oznaka.' već postoji u toj državi i nije menjan.'
+                            : 'Partner sa istim nazivom već postoji u toj državi i nije menjan.',
+                    ];
+                    continue;
                 } else {
+                    $data['naziv'] = $partnerNaziv !== '' ? $partnerNaziv : $partnerPib;
+                    $data['mesto'] = $partnerMesto;
+                    $data['drzava'] = $partnerDrzava;
+                    $data['identifikacioni_broj'] = $partnerIdent;
+                    $data['pib'] = $partnerPib !== '' ? $partnerPib : null;
+                    $data['email'] = $partnerEmail !== '' ? $partnerEmail : null;
                     $partner = PoslovniPartner::create($data);
                     $this->activity->log($partner, 'import', 'Kreiranje partnera preko Excel importa', [
                         'snapshot' => $this->activity->partnerSnapshot($partner),
@@ -201,10 +220,24 @@ class PoslovniPartnerKontaktImport implements ToCollection, WithHeadingRow, Skip
     {
         return [
             'partners_created' => $this->partnersCreated,
-            'partners_updated' => $this->partnersUpdated,
+            'partners_updated' => 0,
+            'partners_skipped' => $this->partnersSkipped,
             'contacts_created' => $this->contactsCreated,
             'errors' => $this->errors,
         ];
+    }
+
+    private function existingPartner(string $pib, string $naziv, string $drzava): ?PoslovniPartner
+    {
+        if ($pib !== '') {
+            return PoslovniPartner::findByPorezniBroj($pib, $drzava);
+        }
+
+        $key = PoslovniPartner::drzavaKey($drzava);
+
+        return PoslovniPartner::query()->where('naziv', $naziv)->get()->first(
+            fn (PoslovniPartner $partner): bool => PoslovniPartner::drzavaKey($partner->drzava) === $key
+        );
     }
 
     private function s($value): string

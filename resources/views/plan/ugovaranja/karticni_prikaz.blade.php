@@ -541,7 +541,7 @@
                     });
                     dropdown.empty();
                     data.forEach(item => {
-                        let option = $('<div class="autocomplete-item"></div>').text(item.naziv + (item.pib ? ' (PIB: ' + item.pib + ')' : ''));
+                        let option = $('<div class="autocomplete-item"></div>').text(item.naziv + (item.pib ? ' (' + window.partnerPoreznaOznaka(item) + ': ' + item.pib + ')' : ''));
                         option.on('click', function() {
                             $input.val(item.naziv);
                             // set hidden kooperant_id input so backend receives partner id
@@ -841,7 +841,7 @@ document.addEventListener('DOMContentLoaded', function () {
         loading.classList.add('d-none');
         const p = data.prefill || {};
         const bits = [];
-        if (p.partner) bits.push('<strong>Partner:</strong> ' + p.partner + (p.pib ? ' (PIB ' + p.pib + ')' : ''));
+        if (p.partner) bits.push('<strong>Partner:</strong> ' + p.partner + (p.pib ? ' (' + (p.pib_oznaka || window.partnerPoreznaOznaka(p)) + ' ' + p.pib + ')' : ''));
         if (p.vrednost != null) bits.push('<strong>Vrednost:</strong> ' + p.vrednost + (p.valuta ? ' ' + p.valuta : ''));
         if (p.grupa) bits.push('<strong>Grupa:</strong> ' + p.grupa);
         if (p.predmet) bits.push('<strong>Predmet:</strong> ' + p.predmet);

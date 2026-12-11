@@ -335,7 +335,7 @@ class ProjectController extends Controller
 
         $mode = (string) $request->input('mode', 'postojeca');
         if ($mode === 'nova') {
-            $partner = $this->resolveNewPodizvodjacFirma($request);
+            $partner = $this->resolveNewPodizvodjacFirma($request, $project);
             $reused = (bool) $partner->getAttribute('imenik_postojeca');
         } else {
             $data = $request->validate([
@@ -366,7 +366,7 @@ class ProjectController extends Controller
             ? 'Firma je dodata na imenik projekta.'
             : 'Kontakti su dodati na imenik projekta.';
         if ($reused) {
-            $message = 'Firma sa tim PIB-om ili nazivom već postoji. '.$message;
+            $message = 'Firma sa tim '.\App\Models\PoslovniPartner::poreznaOznaka($project->drzava).'-om ili nazivom već postoji. '.$message;
         }
 
         return redirect()
@@ -389,7 +389,7 @@ class ProjectController extends Controller
         );
     }
 
-    private function resolveNewPodizvodjacFirma(Request $request): PoslovniPartner
+    private function resolveNewPodizvodjacFirma(Request $request, Project $project): PoslovniPartner
     {
         $data = $request->validate([
             'naziv' => 'required|string|max:255',
@@ -398,8 +398,13 @@ class ProjectController extends Controller
         ]);
         $naziv = trim((string) $data['naziv']);
         $pib = trim((string) $data['pib']);
-        $existing = PoslovniPartner::query()->where('pib', $pib)->first()
-            ?? PoslovniPartner::query()->where('naziv', $naziv)->first();
+        $existing = PoslovniPartner::findByPorezniBroj($pib, $project->drzava);
+        if (! $existing) {
+            $drzavaKey = PoslovniPartner::drzavaKey($project->drzava);
+            $existing = PoslovniPartner::query()->where('naziv', $naziv)->get()->first(
+                fn (PoslovniPartner $partner): bool => PoslovniPartner::drzavaKey($partner->drzava) === $drzavaKey
+            );
+        }
         if ($existing) {
             $existing->setAttribute('imenik_postojeca', true);
 
@@ -409,6 +414,7 @@ class ProjectController extends Controller
         $partner = PoslovniPartner::query()->create([
             'naziv' => $naziv,
             'pib' => $pib,
+            'drzava' => filled($project->drzava) ? $project->drzava : null,
             'email' => $data['email_firme'] ?? null,
             'tip' => PoslovniPartner::TIP_PODIZVODJAC,
             'user_id' => auth()->id(),

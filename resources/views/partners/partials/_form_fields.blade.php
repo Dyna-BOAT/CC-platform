@@ -14,6 +14,7 @@
         ->mapWithKeys(fn ($item, $key) => [$key => $item['tip_partnera'] ?? null])
         ->all();
     $canSeePartnerResearchFields = $canSeePartnerResearchFields ?? false;
+    $pibOznaka = \App\Models\PoslovniPartner::poreznaOznaka($val('drzava'));
 @endphp
 
 <div class="form-group">
@@ -32,8 +33,9 @@
     @error('website') <div class="invalid-feedback">{{ $message }}</div> @enderror
 </div>
 <div class="form-group">
-    <label for="pib">PIB</label>
+    <label for="pib" id="pib-label">{{ $pibOznaka }}</label>
     <input type="text" class="form-control @error('pib') is-invalid @enderror" id="pib" name="pib" value="{{ $val('pib') }}" required>
+    <small class="text-muted d-block mt-1">Za partnera u Hrvatskoj ovde se upisuje OIB.</small>
     @error('pib') <div class="invalid-feedback">{{ $message }}</div> @enderror
 </div>
 <div class="form-group">
@@ -65,7 +67,7 @@
         @endforeach
     </select>
     <small id="tip-ostalo-hint" class="text-muted d-block mt-1" @if($selectedTip !== \App\Models\PoslovniPartner::TIP_OSTALO) style="display:none;" @endif>
-        Partneri uloge „Ostalo“ ne pojavljuju se u listama i autocomplete pretragama po nazivu — mogu se naći samo pretragom po PIB-u.
+        Partneri uloge „Ostalo“ ne pojavljuju se u listama i autocomplete pretragama po nazivu — mogu se naći samo pretragom po PIB-u ili OIB-u.
     </small>
 </div>
 <div class="form-group">
@@ -201,6 +203,17 @@
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    const drzavaInput = document.getElementById('drzava');
+    const pibLabel = document.getElementById('pib-label');
+    if (drzavaInput && pibLabel) {
+        const syncPibLabel = function () {
+            const value = (drzavaInput.value || '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/^(republika|republic of)\s+/, '');
+            pibLabel.textContent = (value === 'hrvatska' || value === 'croatia' || value === 'hr') ? 'OIB' : 'PIB';
+        };
+        drzavaInput.addEventListener('input', syncPibLabel);
+        syncPibLabel();
+    }
+
     const tipSelect = document.getElementById('tip');
     const tipHint = document.getElementById('tip-ostalo-hint');
     if (tipSelect && tipHint) {

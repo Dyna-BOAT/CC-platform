@@ -19,14 +19,14 @@
         </div>
         <div class="row g-3">
             <div class="col-md-6">
-                <label for="search" class="form-label">Pretraga po nazivu, PIB-u, mestu ili delatnosti</label>
+                <label for="search" class="form-label">Pretraga po nazivu, PIB-u ili OIB-u, mestu ili delatnosti</label>
                 <input type="text"
                        name="search"
                        id="search"
                        class="form-control"
-                       placeholder="npr. naziv, PIB, Beograd, armatura, HVAC, elektro..."
+                       placeholder="npr. naziv, PIB, OIB, Beograd, Zagreb, armatura..."
                        value="{{ request('search') }}">
-                <div class="form-text">Firme uloge „Ostalo“ nisu u listi; nađete ih samo pretragom po PIB-u.</div>
+                <div class="form-text">Firme uloge „Ostalo“ nisu u listi; nađete ih samo pretragom po PIB-u ili OIB-u.</div>
             </div>
             {{-- Uloga partnera — filter sakriven; kolona `tip` ostaje u bazi.
             <div class="col-md-3">
@@ -125,7 +125,7 @@
                 <th class="text-nowrap">Tip partnera</th>
                 <th class="text-nowrap">Delatnost</th>
                 <th class="text-nowrap">Primarna delatnost</th>
-                <th class="text-nowrap">PIB</th>
+                <th class="text-nowrap">PIB / OIB</th>
                 {{-- <th>Uloga</th> --}}
                 <th class="text-nowrap">Status</th>
                 <th class="text-nowrap">Ocena</th>
@@ -159,7 +159,7 @@
                 <td style="min-width:220px;">
                     <div class="small" style="white-space: pre-wrap;">{{ \Illuminate\Support\Str::limit((string)($partner->primarna_delatnost ?? ''), 250) }}</div>
                 </td>
-                <td>{{ $partner->pib }}</td>
+                <td>{{ \App\Models\PoslovniPartner::poreznaOznaka($partner->drzava) }} {{ $partner->pib }}</td>
                 {{-- <td>{{ \App\Models\PoslovniPartner::tipLabel($partner->tip) }}</td> --}}
                 <td style="min-width:190px;">
                     @php

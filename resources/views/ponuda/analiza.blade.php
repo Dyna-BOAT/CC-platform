@@ -1648,7 +1648,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         var opt = document.createElement('div');
                         opt.className = 'autocomplete-item';
                         opt.style.cssText = 'padding:6px 10px;cursor:pointer;';
-                        opt.textContent = item.naziv + (item.pib ? ` (PIB: ${item.pib})` : '');
+                        opt.textContent = item.naziv + (item.pib ? ` (${window.partnerPoreznaOznaka(item)}: ${item.pib})` : '');
                         opt.addEventListener('click', function() {
                             input.value = item.naziv;
                             document.getElementById('dodajPartnerId').value = item.id;

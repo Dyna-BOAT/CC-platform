@@ -350,7 +350,7 @@ window.initSendUpitForm = function () {
                         li.className = 'list-group-item list-group-item-action';
                         const mesto = [partner.mesto, partner.drzava].filter(Boolean).join(', ');
                         li.textContent = partner.naziv
-                            + (partner.pib ? ` (PIB: ${partner.pib})` : '')
+                            + (partner.pib ? ` (${window.partnerPoreznaOznaka(partner)}: ${partner.pib})` : '')
                             + (mesto ? ` · ${mesto}` : '')
                             + (partner.email ? ` (${partner.email})` : '');
                         li.addEventListener('click', () => {
@@ -379,7 +379,7 @@ window.initSendUpitForm = function () {
         nameLink.target = '_blank';
         nameLink.className = 'text-dark text-decoration-none';
         nameLink.textContent = partner.naziv
-            + (partner.pib ? ` - PIB: ${partner.pib}` : '')
+            + (partner.pib ? ` - ${window.partnerPoreznaOznaka(partner)}: ${partner.pib}` : '')
             + (partner.drzava ? ` - ${partner.drzava}` : '');
 
         const removeBtn = document.createElement('button');

@@ -40,7 +40,7 @@
                         @csrf
                         <input type="hidden" name="mode" value="postojeca">
                         <input type="hidden" name="partner_id" id="imenik-partner-id" value="">
-                        <label class="form-label small text-muted" for="imenik-firma-q">Firma (naziv ili PIB)</label>
+                        <label class="form-label small text-muted" for="imenik-firma-q">Firma (naziv, PIB ili OIB)</label>
                         <div class="input-group input-group-sm mb-2" style="max-width: 420px;">
                             <input type="search" class="form-control" id="imenik-firma-q" placeholder="Ukucajte bar 2 slova" autocomplete="off">
                             <button class="btn btn-outline-secondary" type="button" id="imenik-firma-trazi">Traži</button>
@@ -84,7 +84,7 @@
                                 <input type="text" name="naziv" id="imenik-nova-naziv" class="form-control form-control-sm" required maxlength="255">
                             </div>
                             <div class="col-md-3">
-                                <label class="form-label small" for="imenik-nova-pib">PIB</label>
+                                <label class="form-label small" for="imenik-nova-pib">{{ \App\Models\PoslovniPartner::poreznaOznaka($project->drzava ?? null) }}</label>
                                 <input type="text" name="pib" id="imenik-nova-pib" class="form-control form-control-sm" required maxlength="255">
                             </div>
                             <div class="col-md-4">
@@ -323,7 +323,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function showFirma(firma) {
         if (!partnerIdEl || !kontaktiBox || !kontaktiLista || !firmaNaziv) return;
         partnerIdEl.value = String(firma.id);
-        firmaNaziv.textContent = firma.naziv + (firma.pib ? ' · PIB ' + firma.pib : '');
+        firmaNaziv.textContent = firma.naziv + (firma.pib ? ' · ' + window.partnerPoreznaOznaka(firma) + ' ' + firma.pib : '');
         const contacts = Array.isArray(firma.kontakti) ? firma.kontakti : [];
         if (contacts.length === 0) {
             kontaktiLista.innerHTML = '<p class="text-muted small mb-0">Ova firma nema kontakte. Upišite novi ispod.</p>';

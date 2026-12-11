@@ -7,7 +7,7 @@
     <form method="POST" action="{{ $storeUrl }}" id="{{ $pickerId }}-form">
         @csrf
         <input type="hidden" name="partner_id" value="" data-partner-id>
-        <label class="form-label small text-muted" for="{{ $pickerId }}-q">Firma (naziv ili PIB)</label>
+        <label class="form-label small text-muted" for="{{ $pickerId }}-q">Firma (naziv, PIB ili OIB)</label>
         <div class="input-group input-group-sm mb-2" style="max-width: 420px;">
             <input type="search" class="form-control" id="{{ $pickerId }}-q" placeholder="Ukucajte bar 2 slova" autocomplete="off" data-q>
             <button class="btn btn-outline-secondary" type="button" data-search>Traži</button>
@@ -62,7 +62,7 @@
             btn.className = 'list-group-item list-group-item-action';
             const mesto = [firma.mesto, firma.drzava].filter(Boolean).join(', ');
             btn.textContent = firma.naziv
-                + (firma.pib ? ' · PIB ' + firma.pib : '')
+                + (firma.pib ? ' · ' + window.partnerPoreznaOznaka(firma) + ' ' + firma.pib : '')
                 + (mesto ? ' · ' + mesto : '');
             btn.addEventListener('click', function () { showContacts(firma); });
             results.appendChild(btn);

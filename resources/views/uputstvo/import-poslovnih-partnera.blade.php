@@ -67,9 +67,9 @@
                                 <div class="accordion-body">
                                     <ol class="mb-3">
                                         <li>Preuzmite <strong>template</strong> (dugme iznad ili sa stranice Import).</li>
-                                        <li>Popunite jedan red po partneru; za više kontakata istog partnera ponovite red sa istim PIB-om i drugim kontaktom.</li>
+                                        <li>Popunite jedan red po partneru; za više kontakata istog partnera ponovite red sa istim PIB-om (za Hrvatsku: OIB) i drugim kontaktom.</li>
                                         <li>Uploadujte <code>.xlsx</code> na <a href="{{ route('partners.import.form') }}">Import</a>.</li>
-                                        <li>Postojeći partner (isti PIB) se <strong>ažurira</strong>; novi se kreira. Kontakt se dodaje ako još ne postoji (email ili ime).</li>
+                                        <li>Partner sa istim PIB-om ili OIB-om u <strong>istoj državi</strong> se ne menja. Isti broj u drugoj državi je novi partner.</li>
                                     </ol>
                                     <div class="alert alert-warning py-2 mb-0 small">
                                         Više tipova / delatnosti u jednoj ćeliji odvojite sa <code>|</code> ili <code>;</code>
@@ -99,12 +99,12 @@
                                                 </tr>
                                             </thead>
                                             <tbody>
-                                                <tr><td><code>partner_naziv</code></td><td>Da</td><td>Naziv firme</td></tr>
+                                                <tr><td><code>partner_naziv</code></td><td>Ne</td><td>Naziv firme. Ako je prazan, red mora imati PIB ili OIB.</td></tr>
                                                 <tr><td><code>partner_tip</code></td><td>Ne*</td><td>Uloga: investitor, podizvodjac, dobavljac, projektant, ostalo</td></tr>
                                                 <tr><td><code>partner_email</code></td><td>Ne</td><td>Email firme</td></tr>
-                                                <tr><td><code>partner_pib</code></td><td>Da</td><td>Ključ za update postojećeg partnera</td></tr>
-                                                <tr><td><code>partner_identifikacioni_broj</code></td><td>Da</td><td>Matični / ID broj</td></tr>
-                                                <tr><td><code>partner_mesto</code> / <code>partner_drzava</code></td><td>Da</td><td>Lokacija</td></tr>
+                                                <tr><td><code>partner_pib</code></td><td>Ne</td><td>PIB. Za državu Hrvatska ovde ide OIB. Isti broj u drugoj državi je drugi partner.</td></tr>
+                                                <tr><td><code>partner_identifikacioni_broj</code></td><td>Ne</td><td>Matični / ID broj</td></tr>
+                                                <tr><td><code>partner_mesto</code> / <code>partner_drzava</code></td><td>Ne</td><td>Lokacija</td></tr>
                                                 <tr><td><code>partner_tip_partnera</code></td><td>Ne</td><td>Jedan ili više tipova (<code>|</code>)</td></tr>
                                                 <tr><td><code>partner_delatnost</code></td><td>Ne</td><td>Jedna ili više delatnosti (<code>|</code>)</td></tr>
                                                 <tr><td><code>partner_primarna_delatnost</code></td><td>Ne</td><td>Slobodan tekstualni opis</td></tr>

@@ -220,9 +220,14 @@ class PoslovniPartnerActivityLogger
                 continue;
             }
 
+            $label = self::FIELD_LABELS[$field] ?? $field;
+            if ($field === 'pib') {
+                $label = PoslovniPartner::poreznaOznaka((string) ($after['drzava'] ?? $before['drzava'] ?? ''));
+            }
+
             $changes[] = [
                 'field' => $field,
-                'label' => self::FIELD_LABELS[$field] ?? $field,
+                'label' => $label,
                 'old' => $old,
                 'new' => $new,
                 'old_display' => $this->displayValue($field, $old),

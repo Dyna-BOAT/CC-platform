@@ -863,7 +863,7 @@ class PsitUlaznaFakturaLookupService
             'spoljni_broj' => 'Spoljni broj',
             'tip_naloga' => 'Tip naloga (PSIT)',
             'partner_naziv' => 'Partner',
-            'partner_pib' => 'PIB partnera',
+            'partner_pib' => 'PIB / OIB partnera',
             'valuta' => 'Valuta',
             'opis' => 'Napomena / opis',
         ];

@@ -26,7 +26,7 @@
     </div>
     <p>
         Email: {{ $partner->email ?? '-' }} <br>
-        PIB: {{ $partner->pib ?? '-' }} <br>
+        {{ \App\Models\PoslovniPartner::poreznaOznaka($partner->drzava) }}: {{ $partner->pib ?? '-' }} <br>
         Mesto: {{ $partner->mesto ?? '-' }}, Država: {{ $partner->drzava ?? '-' }} <br>
         Uloga: {{ \App\Models\PoslovniPartner::tipLabel($partner->tip) }} <br>
         Tip partnera: {{ \App\Models\PoslovniPartner::tipPartneraLabels($partner->tip_partnera) }} <br>

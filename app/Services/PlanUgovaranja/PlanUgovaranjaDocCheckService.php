@@ -13,7 +13,7 @@ class PlanUgovaranjaDocCheckService
     /** @var list<array{key:string,label:string,required:bool}> */
     public const CHECKS = [
         ['key' => 'odobrena_ponuda', 'label' => 'Odobrena ulazna ponuda vezana', 'required' => true],
-        ['key' => 'partner', 'label' => 'Partner (kooperant) i PIB', 'required' => true],
+        ['key' => 'partner', 'label' => 'Partner (kooperant) i PIB/OIB', 'required' => true],
         ['key' => 'vrednost_valuta', 'label' => 'Vrednost i valuta', 'required' => true],
         ['key' => 'kategorija', 'label' => 'Kategorija radova (grupa/vrsta)', 'required' => true],
         ['key' => 'saglasnost', 'label' => 'Saglasnost na odobrenom dokumentu', 'required' => true],

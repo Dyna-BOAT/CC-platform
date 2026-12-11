@@ -24,6 +24,8 @@ class PlanUgovaranjaDocCheckController extends Controller
             'prefill' => [
                 'partner' => $plan->poslovniPartner?->naziv ?: $plan->kooperant,
                 'pib' => $plan->poslovniPartner?->pib,
+                'pib_oznaka' => \App\Models\PoslovniPartner::poreznaOznaka($plan->poslovniPartner?->drzava),
+                'drzava' => $plan->poslovniPartner?->drzava,
                 'vrednost' => $plan->vrednost_radova,
                 'valuta' => $plan->valuta,
                 'grupa' => $plan->grupaRadova?->naziv,

@@ -213,7 +213,7 @@
                            name="pretraga"
                            id="filter_pretraga"
                            value="{{ request('pretraga') }}"
-                           placeholder="Br. predmera, grupa, pozicija, napomena, opis materijala, naziv dobavljača/podizvođača, PIB…"
+                           placeholder="Br. predmera, grupa, pozicija, napomena, opis materijala, naziv dobavljača/podizvođača, PIB ili OIB…"
                            autocomplete="off">
                 </div>
 
@@ -233,7 +233,7 @@
                         <option value="">Svi partneri</option>
                         @foreach(($partners ?? []) as $p)
                             <option value="{{ $p->id }}" {{ (string) request('poslovni_partner_id') === (string) $p->id ? 'selected' : '' }}>
-                                {{ $p->naziv }}@if($p->pib) (PIB {{ $p->pib }})@endif @if($p->tip) · {{ ucfirst($p->tip) }} @endif
+                                {{ $p->naziv }}@if($p->pib) ({{ \App\Models\PoslovniPartner::poreznaOznaka($p->drzava) }} {{ $p->pib }})@endif @if($p->tip) · {{ ucfirst($p->tip) }} @endif
                             </option>
                         @endforeach
                     </select>
@@ -469,9 +469,10 @@
                                                     <option value="{{ $partner->id }}"
                                                             data-naziv="{{ $partner->naziv }}"
                                                             data-pib="{{ $partner->pib }}"
+                                                            data-pib-oznaka="{{ \App\Models\PoslovniPartner::poreznaOznaka($partner->drzava) }}"
                                                             data-tip="{{ $partner->tip }}"
                                                             {{ (int) $plan->poslovni_partner_id === (int) $partner->id ? 'selected' : '' }}>
-                                                        {{ $partner->naziv }}@if($partner->pib) (PIB {{ $partner->pib }})@endif @if($partner->tip) · {{ ucfirst($partner->tip) }} @endif
+                                                        {{ $partner->naziv }}@if($partner->pib) ({{ \App\Models\PoslovniPartner::poreznaOznaka($partner->drzava) }} {{ $partner->pib }})@endif @if($partner->tip) · {{ ucfirst($partner->tip) }} @endif
                                                     </option>
                                                 @endforeach
                                             </select>
@@ -550,7 +551,8 @@
                                                 <option value="{{ $partner->id }}"
                                                         data-naziv="{{ $partner->naziv }}"
                                                         data-pib="{{ $partner->pib }}"
-                                                        data-tip="{{ $partner->tip }}">{{ $partner->naziv }}@if($partner->pib) (PIB {{ $partner->pib }})@endif @if($partner->tip) · {{ ucfirst($partner->tip) }} @endif</option>
+                                                        data-pib-oznaka="{{ \App\Models\PoslovniPartner::poreznaOznaka($partner->drzava) }}"
+                                                        data-tip="{{ $partner->tip }}">{{ $partner->naziv }}@if($partner->pib) ({{ \App\Models\PoslovniPartner::poreznaOznaka($partner->drzava) }} {{ $partner->pib }})@endif @if($partner->tip) · {{ ucfirst($partner->tip) }} @endif</option>
                                             @endforeach
                                         </select>
                                     </td>
@@ -951,6 +953,7 @@ document.addEventListener('DOMContentLoaded', function () {
             var el  = option.element;
             var naziv = (el && el.dataset.naziv) ? el.dataset.naziv : (option.text || '');
             var pib   = el && el.dataset.pib ? el.dataset.pib : '';
+            var pibOznaka = el && el.dataset.pibOznaka ? el.dataset.pibOznaka : 'PIB';
             var tip   = el && el.dataset.tip ? el.dataset.tip : '';
 
             var $row = jQuery('<span class="pp-row"></span>');
@@ -966,7 +969,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             if (includeMeta && pib) {
                 $row.append(
-                    '<span class="pp-pib">PIB ' + escapeHtml(pib) + '</span>'
+                    '<span class="pp-pib">' + escapeHtml(pibOznaka) + ' ' + escapeHtml(pib) + '</span>'
                 );
             }
             return $row;

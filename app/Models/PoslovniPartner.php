@@ -19,6 +19,40 @@ class PoslovniPartner extends Model
   /** Ne prikazuje se u listama / autocomplete pretragama. */
     public const TIP_OSTALO = 'ostalo';
 
+    /**
+     * Hrvatski partner u polju pib čuva OIB. Ostale države ostaju na PIB-u.
+     */
+    public static function drzavaKey(?string $drzava): string
+    {
+        $value = mb_strtolower(trim((string) $drzava));
+        $value = preg_replace('/\s+/u', ' ', $value) ?? $value;
+        $value = preg_replace('/^(republika|republic of)\s+/u', '', $value) ?? $value;
+
+        return trim($value);
+    }
+
+    public static function poreznaOznaka(?string $drzava): string
+    {
+        return in_array(self::drzavaKey($drzava), ['hrvatska', 'croatia', 'hr'], true) ? 'OIB' : 'PIB';
+    }
+
+    /**
+     * Isti broj u drugoj državi je drugi partner (PIB i OIB se ne mešaju).
+     */
+    public static function findByPorezniBroj(string $pib, ?string $drzava): ?self
+    {
+        $pib = trim($pib);
+        if ($pib === '') {
+            return null;
+        }
+
+        $key = self::drzavaKey($drzava);
+
+        return self::query()->where('pib', $pib)->get()->first(
+            fn (self $partner): bool => self::drzavaKey($partner->drzava) === $key
+        );
+    }
+
     protected $table = 'poslovni_partners';
 
     protected $fillable = [

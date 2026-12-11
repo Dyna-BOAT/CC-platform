@@ -505,7 +505,7 @@ window.__saglasnostTenders = @json($tenders->map(function ($t) { return ['id' =>
                         (data || []).forEach(function (item) {
                             const li = document.createElement('li');
                             li.className = 'list-group-item list-group-item-action';
-                            const label = item.naziv + (item.pib ? ' (PIB: ' + item.pib + ')' : '');
+                            const label = item.naziv + (item.pib ? ' (' + window.partnerPoreznaOznaka(item) + ': ' + item.pib + ')' : '');
                             li.textContent = label;
                             li.addEventListener('click', function () {
                                 input.value = item.naziv;

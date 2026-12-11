@@ -99,7 +99,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         const div = document.createElement('div');
                         div.className = 'autocomplete-item p-2';
                         div.style.cursor = 'pointer';
-                        div.textContent = (item.naziv || item.name || item.title || '') + (item.pib ? ` (PIB: ${item.pib})` : '');
+                        div.textContent = (item.naziv || item.name || item.title || '') + (item.pib ? ` (${window.partnerPoreznaOznaka(item)}: ${item.pib})` : '');
                         div.addEventListener('click', function() {
                             input.value = item.naziv || item.name || item.title || '';
                             dropdown.style.display = 'none';

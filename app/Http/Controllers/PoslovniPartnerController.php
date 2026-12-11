@@ -178,7 +178,7 @@ class PoslovniPartnerController extends Controller
 
         return redirect()
             ->route('partners.import.form')
-            ->with('success', "Import završen. Partneri: {$result['partners_created']} kreirano, {$result['partners_updated']} ažurirano. Kontakti: {$result['contacts_created']} kreirano.")
+            ->with('success', "Import završen. Partneri: {$result['partners_created']} kreirano, ".($result['partners_skipped'] ?? 0)." već postoji i nije dirano. Kontakti: {$result['contacts_created']} kreirano.")
             ->with('import_errors', $result['errors']);
     }
 
@@ -277,7 +277,7 @@ class PoslovniPartnerController extends Controller
             'naziv' => 'required|string|max:255|unique:poslovni_partners,naziv',
             'email' => 'nullable|email|max:255',
             'website' => 'nullable|string|max:255',
-            'pib' => 'required|string|max:255|unique:poslovni_partners,pib',
+            'pib' => ['required', 'string', 'max:255', $this->pibUniqueInDrzava($request)],
             'identifikacioni_broj' => 'nullable|string|max:255',
             'mesto' => 'nullable|string|max:255',
             'drzava' => 'nullable|string|max:255',
@@ -308,8 +308,8 @@ class PoslovniPartnerController extends Controller
             'kontakti.*.telefon' => 'nullable|string|max:50',
             'kontakti.*.pozicija' => 'nullable|string|max:255',
         ], [
-            'pib.unique' => 'Poslovni partner sa unetim PIB-om već postoji u sistemu.',
-            'pib.required' => 'PIB je obavezno polje.',
+            'pib.unique' => 'Poslovni partner sa unetim '.$this->poreznaOznakaIzZahteva($request).'-om u toj državi već postoji.',
+            'pib.required' => $this->poreznaOznakaIzZahteva($request).' je obavezno polje.',
             'naziv.unique' => 'Poslovni partner sa unetim nazivom već postoji u sistemu.',
         ]);
 
@@ -405,7 +405,7 @@ class PoslovniPartnerController extends Controller
             'naziv' => 'required|string|max:255|unique:poslovni_partners,naziv,' . $partner->id,
             'email' => 'nullable|email|max:255',
             'website' => 'nullable|string|max:255',
-            'pib' => 'required|string|max:255|unique:poslovni_partners,pib,' . $partner->id,
+            'pib' => ['required', 'string', 'max:255', $this->pibUniqueInDrzava($request, (int) $partner->id)],
             'identifikacioni_broj' => 'nullable|string|max:255',
             'mesto' => 'nullable|string|max:255',
             'drzava' => 'nullable|string|max:255',
@@ -431,8 +431,8 @@ class PoslovniPartnerController extends Controller
             'kategorije_radova.*.pozicija_id' => 'nullable|exists:pozicija_radovas,id',
             'kategorije_radova.*.podpozicija_id' => 'nullable|exists:podpozicija_radovas,id',
         ], [
-            'pib.unique' => 'Poslovni partner sa unetim PIB-om već postoji u sistemu.',
-            'pib.required' => 'PIB je obavezno polje.',
+            'pib.unique' => 'Poslovni partner sa unetim '.$this->poreznaOznakaIzZahteva($request).'-om u toj državi već postoji.',
+            'pib.required' => $this->poreznaOznakaIzZahteva($request).' je obavezno polje.',
             'naziv.unique' => 'Poslovni partner sa unetim nazivom već postoji u sistemu.',
         ]);
 
@@ -684,6 +684,24 @@ class PoslovniPartnerController extends Controller
         );
 
         return redirect()->back()->with('success', 'Kontakt osoba uspešno ažurirana!');
+    }
+
+    private function poreznaOznakaIzZahteva(Request $request): string
+    {
+        return PoslovniPartner::poreznaOznaka($request->input('drzava'));
+    }
+
+    private function pibUniqueInDrzava(Request $request, ?int $ignoreId = null): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) use ($request, $ignoreId): void {
+            $existing = PoslovniPartner::findByPorezniBroj((string) $value, $request->input('drzava'));
+            if (! $existing || ($ignoreId !== null && (int) $existing->id === $ignoreId)) {
+                return;
+            }
+
+            $oznaka = $this->poreznaOznakaIzZahteva($request);
+            $fail('Poslovni partner sa unetim '.$oznaka.'-om u toj državi već postoji.');
+        };
     }
 
     private function createKontaktiFromRequest(PoslovniPartner $partner, Request $request): void

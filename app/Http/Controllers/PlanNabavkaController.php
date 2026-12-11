@@ -283,7 +283,7 @@ class PlanNabavkaController extends Controller
             ->visibleInLists()
             ->orderByRaw("CASE WHEN tip IN ('dobavljac','podizvodjac') THEN 0 ELSE 1 END")
             ->orderBy('naziv')
-            ->get(['id', 'naziv', 'pib', 'tip']);
+            ->get(['id', 'naziv', 'pib', 'drzava', 'tip']);
 
         $canEditPlan = $this->canEdit($project);
         $canImportPlan = $this->canImport($project);

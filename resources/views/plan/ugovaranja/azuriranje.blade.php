@@ -1548,7 +1548,7 @@ function initAzuUgovaranjaPage(){
                             var a = document.createElement('a');
                             a.href = '#';
                             a.className = 'list-group-item list-group-item-action';
-                            a.textContent = (item.naziv || '') + (item.pib ? ` (PIB: ${item.pib})` : '');
+                            a.textContent = (item.naziv || '') + (item.pib ? ` (${window.partnerPoreznaOznaka(item)}: ${item.pib})` : '');
                             a.dataset.id = item.id;
                             a.dataset.naziv = item.naziv || '';
                             a.addEventListener('click', function(e) {
@@ -1924,7 +1924,7 @@ function initAzuUgovaranjaPage(){
                             const a = document.createElement('a');
                             a.href = '#';
                             a.className = 'list-group-item list-group-item-action';
-                            a.textContent = (item.naziv || '') + (item.pib ? ` (PIB: ${item.pib})` : '');
+                            a.textContent = (item.naziv || '') + (item.pib ? ` (${window.partnerPoreznaOznaka(item)}: ${item.pib})` : '');
                             a.dataset.id = item.id;
                             a.dataset.naziv = item.naziv || '';
                             a.addEventListener('click', function(e) {

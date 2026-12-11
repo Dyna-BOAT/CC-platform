@@ -193,6 +193,16 @@
         })();
     </script>
 
+    <script>
+        window.partnerPoreznaOznaka = function (partner) {
+            if (partner && partner.pib_oznaka) {
+                return partner.pib_oznaka;
+            }
+            const raw = String((partner && partner.drzava) || '').trim().toLowerCase().replace(/\s+/g, ' ');
+            const value = raw.replace(/^(republika|republic of)\s+/, '');
+            return (value === 'hrvatska' || value === 'croatia' || value === 'hr') ? 'OIB' : 'PIB';
+        };
+    </script>
     @stack('scripts')
     @include('includes.password-toggle')
 </body>

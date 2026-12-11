@@ -197,7 +197,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     data.forEach(item => {
                         const opt = document.createElement('div');
                         opt.style.cssText = 'padding:6px 10px;cursor:pointer;';
-                        opt.textContent = item.naziv + (item.pib ? ` (PIB: ${item.pib})` : '');
+                        opt.textContent = item.naziv + (item.pib ? ` (${window.partnerPoreznaOznaka(item)}: ${item.pib})` : '');
                         opt.addEventListener('click', () => { input.value = item.naziv; removeDropdown(input); });
                         dd.appendChild(opt);
                     });

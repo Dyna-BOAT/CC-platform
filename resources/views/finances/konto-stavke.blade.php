@@ -133,8 +133,8 @@
                 <input name="oj" value="{{ $filters['oj'] ?? '' }}" class="form-control form-control-sm" placeholder="npr. 114-23-316">
             </div>
             <div class="col-md-2">
-                <label class="form-label small text-muted mb-1">PIB</label>
-                <input name="pib" value="{{ $filters['pib'] ?? '' }}" class="form-control form-control-sm" placeholder="PIB">
+                <label class="form-label small text-muted mb-1">PIB / OIB</label>
+                <input name="pib" value="{{ $filters['pib'] ?? '' }}" class="form-control form-control-sm" placeholder="PIB ili OIB">
             </div>
             <div class="col-md-2">
                 <label class="form-label small text-muted mb-1">Po strani</label>
