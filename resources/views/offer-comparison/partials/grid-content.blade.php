@@ -1353,13 +1353,13 @@
                             if ($rowOpisPlain === '' && is_array($row['grid_cells'] ?? null)) {
                                 foreach ($row['grid_cells'] as $gcProbe) {
                                     $gcText = trim(preg_replace('/\s+/u', ' ', is_scalar($gcProbe) ? (string) $gcProbe : '') ?? '');
-                                    if ($gcText !== '' && preg_match('/obra[cč]un/ui', $gcText) === 1) {
+                                    if ($gcText !== '' && \App\Models\OfferComparisonLine::opisIsMeasurementClause($gcText)) {
                                         $rowOpisPlain = $gcText;
                                         break;
                                     }
                                 }
                             }
-                            $isObracunRow = preg_match('/obra[cč]un/ui', $rowOpisPlain) === 1;
+                            $isObracunRow = \App\Models\OfferComparisonLine::opisIsMeasurementClause($rowOpisPlain);
                             $prevIsNijePozicija = is_array($prevPredmerRowForInclude)
                                 && ! empty($prevPredmerRowForInclude['nije_pozicija'])
                                 && empty($prevPredmerRowForInclude['van_obrade'])

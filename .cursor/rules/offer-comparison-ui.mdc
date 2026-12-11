@@ -44,6 +44,7 @@ FI % na labeli trake / tooltip / detail; ako grupa ima više FI — ispisati sve
 - Ako opis grupe nije prepoznat („Van grupa” ili sheet bez grupa), draft sme da ga upiše. Čuva se u `meta.recap_manual_opis` i ponovo se primenjuje u `storeListFiRecap`, da Osveži ne obriše upis.
 - Međuzbir iznad „Zbir svega ukupno” ostaje grupa. Završni zbir i širi zbir koji već pokrivaju uže grupe nisu posebna grupa.
 - Pozicija predmera (ima JM ili količinu) nije međuzbir. Međuzbir je red koji sabira druge redove, ne proizvod količine i cene.
+- „Obračun po m3” na kraju opisa ne izbacuje poziciju iz zbira. Van zbira ostaje samo red koji počinje sa „Obračun po”.
 - Jedna pozicija ide u jednu, najužu grupu. Zbir međuzbirova na listi (uključujući „Van grupa”) jednak je zbiru tog sheeta.
 - Snapshot drafta uključuje pečat/FI meta (`pecat_linije`, `nulta_fi`, `price_slot_picks`, `jc_izmena_*`, `predmer_jc_izmena`).
 

@@ -69,13 +69,21 @@ class OfferComparisonLine extends Model
             return false;
         }
         $opis = trim((string) ($this->opis ?? ''));
-        if ($opis !== '' && preg_match('/obra[cč]un/ui', $opis) === 1) {
+        if ($opis !== '' && self::opisIsMeasurementClause($opis)) {
             return false;
         }
         if ($opis !== '' && preg_match('/\bukupno\s*:?\s*$/ui', $opis) === 1) {
             return false;
         }
         return true;
+    }
+
+    /**
+     * Poseban red „Obračun po m3”, ne rečenica unutar opisa pozicije.
+     */
+    public static function opisIsMeasurementClause(string $opis): bool
+    {
+        return preg_match('/^\s*[-–—*]?\s*obra[cč]un(?:\s|po\b|:)/ui', trim($opis)) === 1;
     }
 
     /**

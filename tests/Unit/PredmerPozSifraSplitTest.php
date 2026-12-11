@@ -151,4 +151,28 @@ class PredmerPozSifraSplitTest extends TestCase
         ]);
         $this->assertTrue($line->isObradaPosition());
     }
+
+    public function test_obracun_po_unutar_opisa_ostaje_pozicija(): void
+    {
+        $line = new OfferComparisonLine([
+            'opis' => 'Nabavka, transport i isporuka armaturnih koševa za šipove. Obračun po stvarno ugrađenoj količini armature.',
+            'jm' => 'kg',
+            'predmer_kolicina' => 56000,
+        ]);
+
+        $this->assertTrue($line->isObradaPosition());
+        $this->assertFalse(OfferComparisonLine::opisIsMeasurementClause((string) $line->opis));
+    }
+
+    public function test_samostalan_red_obracun_po_nije_pozicija(): void
+    {
+        $line = new OfferComparisonLine([
+            'opis' => 'Obračun po m3',
+            'jm' => 'm3',
+            'predmer_kolicina' => 10,
+        ]);
+
+        $this->assertFalse($line->isObradaPosition());
+        $this->assertTrue(OfferComparisonLine::opisIsMeasurementClause((string) $line->opis));
+    }
 }

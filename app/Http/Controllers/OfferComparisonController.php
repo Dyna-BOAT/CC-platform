@@ -4398,7 +4398,7 @@ class OfferComparisonController extends Controller
         $opis = $this->resolveObradaOpis($line, $comparison);
 
         return $opis !== ''
-            && preg_match('/obra[cč]un/ui', $opis) !== 1
+            && ! OfferComparisonLine::opisIsMeasurementClause($opis)
             && preg_match('/\bukupno\s*:?\s*$/ui', $opis) !== 1;
     }
 
@@ -4500,7 +4500,7 @@ class OfferComparisonController extends Controller
     private function lineLooksLikeObracun(OfferComparison $comparison, OfferComparisonLine $line): bool
     {
         $opis = trim((string) ($line->opis ?? ''));
-        if ($opis !== '' && preg_match('/obra[cč]un/ui', $opis) === 1) {
+        if ($opis !== '' && OfferComparisonLine::opisIsMeasurementClause($opis)) {
             return true;
         }
         $cells = $comparison->meta['excel_grid_rows'][(string) $line->match_key]['cells'] ?? null;
@@ -4509,7 +4509,7 @@ class OfferComparisonController extends Controller
         }
         foreach ($cells as $raw) {
             $text = $this->gridCellScalarText($raw);
-            if ($text !== null && preg_match('/obra[cč]un/ui', $text) === 1) {
+            if ($text !== null && OfferComparisonLine::opisIsMeasurementClause($text)) {
                 return true;
             }
         }
