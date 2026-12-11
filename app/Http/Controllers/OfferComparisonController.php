@@ -9850,8 +9850,7 @@ class OfferComparisonController extends Controller
                 $marginSummary = $this->summarizeListFiMargins($bucket['margin_entries']);
                 $groups = [];
                 foreach ($bucket['group_buckets'] ?? [] as $groupBucket) {
-                    $isOther = ($groupBucket['id'] ?? '') === '_other';
-                    if ($isOther && ($groupBucket['positions'] ?? []) === []) {
+                    if (($groupBucket['positions'] ?? []) === []) {
                         continue;
                     }
                     $groupPositions = array_values(array_unique(array_filter($groupBucket['positions'])));

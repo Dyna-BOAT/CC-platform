@@ -136,73 +136,20 @@ class PredmerRecapGroupDetector
     }
 
     /**
-     * Najuža grupa za red + širi parent „ukupno” opsezi.
-     * Sestriške podgrupe ne dele istu poziciju — zbir badge-ova lista = broj pozicija na sheetu.
+     * Jedna pozicija ide u tačno jednu, najužu grupu.
+     * Zbir međuzbirova time ostaje isti kao zbir sheeta.
      *
      * @param  list<array{id: string, label: string, ranges: list<array{0: int, 1: int}>}>  $groups
      * @return list<string>
      */
     public function groupIdsForRow(array $groups, int $excelRow): array
     {
-        if ($excelRow < 1 || $groups === []) {
-            return [];
-        }
-
-        /** @var array<string, array{span: int, label: string}> $hits */
-        $hits = [];
-        foreach ($groups as $group) {
-            $id = (string) ($group['id'] ?? '');
-            if ($id === '' || $id === '_other') {
-                continue;
-            }
-            foreach ($group['ranges'] as $range) {
-                $start = (int) ($range[0] ?? 0);
-                $end = (int) ($range[1] ?? 0);
-                if ($excelRow < $start || $excelRow > $end) {
-                    continue;
-                }
-                $span = max(0, $end - $start);
-                if (! isset($hits[$id]) || $span < $hits[$id]['span']) {
-                    $hits[$id] = [
-                        'span' => $span,
-                        'label' => (string) ($group['label'] ?? ''),
-                    ];
-                }
-            }
-        }
-        if ($hits === []) {
-            return [];
-        }
-
         $leafId = $this->groupIdForRow($groups, $excelRow);
-        $minSpan = min(array_column($hits, 'span'));
-        $ids = [];
-        if ($leafId !== null && $leafId !== '') {
-            $ids[] = $leafId;
-        }
-        foreach ($hits as $id => $hit) {
-            if ($id === $leafId || $hit['span'] <= $minSpan) {
-                continue;
-            }
-            // Širi opseg ulazi samo ako je zbirni parent (ukupno), ne sestriška podgrupa sa preklapanjem.
-            if ($this->isParentUkupnoLabel($hit['label'])) {
-                $ids[] = $id;
-            }
+        if ($leafId === null || $leafId === '' || $leafId === '_other') {
+            return [];
         }
 
-        return array_values(array_unique($ids));
-    }
-
-    private function isParentUkupnoLabel(string $label): bool
-    {
-        $n = mb_strtolower(trim($label));
-        if ($n === '') {
-            return false;
-        }
-
-        return str_contains($n, 'ukupno')
-            || str_contains($n, 'укупно')
-            || (bool) preg_match('/\btotal(i|no)?\b/u', $n);
+        return [$leafId];
     }
 
     /**

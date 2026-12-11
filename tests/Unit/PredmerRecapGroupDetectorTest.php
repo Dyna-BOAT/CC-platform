@@ -62,6 +62,19 @@ class PredmerRecapGroupDetectorTest extends TestCase
         $this->assertSame(['Ukupno šipovi'], $labels);
     }
 
+    public function test_pozicija_ulazi_samo_u_najuzu_grupu(): void
+    {
+        $detector = new PredmerRecapGroupDetector;
+        $groups = [
+            ['id' => '0', 'label' => 'O1 Deo B _šipovi', 'ranges' => [[10, 15]]],
+            ['id' => '1', 'label' => 'Ukupno šipovi', 'ranges' => [[10, 40]]],
+        ];
+
+        $this->assertSame(['0'], $detector->groupIdsForRow($groups, 12));
+        $this->assertSame(['1'], $detector->groupIdsForRow($groups, 30));
+        $this->assertSame([], $detector->groupIdsForRow($groups, 41));
+    }
+
     /**
      * @param  array<string, array<string, mixed>>  $cells
      * @param  array<int, true>  $predmerRows
