@@ -241,13 +241,11 @@ class PredmerRecapGroupDetector
         }
 
         $floor = $this->recapFloor($byRow, $maxPredmer, $ukupnoIndex, $book, $sheetTitle);
+        $coverageLimit = max($maxPredmer, $floor);
         $candidates = [];
         foreach ($byRow as $row => $rowCells) {
-            if ($floor > 0 && (int) $row <= $floor) {
-                continue;
-            }
             $label = $this->descriptionOnRow($rowCells, $book, $sheetTitle);
-            if ($label === '') {
+            if ($label === '' || $this->isGrandTotalLabel($label)) {
                 continue;
             }
             $covered = [];
@@ -271,9 +269,10 @@ class PredmerRecapGroupDetector
             sort($rows);
             $onPredmer = [];
             foreach ($rows as $coveredRow) {
-                if ($coveredRow <= $floor && isset($predmerRows[$coveredRow])) {
-                    $onPredmer[] = $coveredRow;
+                if ($coveredRow === (int) $row || $coveredRow > $coverageLimit || ! isset($predmerRows[$coveredRow])) {
+                    continue;
                 }
+                $onPredmer[] = $coveredRow;
             }
             if ($onPredmer === []) {
                 continue;
@@ -285,6 +284,7 @@ class PredmerRecapGroupDetector
                 'label' => $label,
             ];
         }
+        $candidates = $this->withoutRollupGroups($candidates);
         if ($candidates === []) {
             return $empty;
         }
@@ -316,7 +316,7 @@ class PredmerRecapGroupDetector
             return 0;
         }
         $amountRow = $this->recapAmountRow($byRow, $maxPredmer, $ukupnoIndex);
-        if ($amountRow > $floor) {
+        if ($amountRow > $floor && ! $this->namedSubgroupBefore($byRow, $floor, $amountRow, $ukupnoIndex, $book, $sheetTitle)) {
             return $amountRow - 1;
         }
         $heading = $this->recapHeadingRow($byRow, $maxPredmer);
@@ -342,7 +342,7 @@ class PredmerRecapGroupDetector
                     break;
                 }
                 $label = $this->descriptionOnRow($byRow[$contentRow] ?? [], $book, $sheetTitle);
-                if ($label !== '' && ! $this->isRecapTotalLabel($label)) {
+                if ($label !== '' && ! $this->isGrandTotalLabel($label)) {
                     break 2;
                 }
                 if ($label === '' && $absorbed >= 1) {
@@ -358,14 +358,79 @@ class PredmerRecapGroupDetector
         return $floor;
     }
 
-    private function isRecapTotalLabel(string $label): bool
+    /**
+     * Završni zbir („Zbir svega ukupno”, „UKUPNO”, „SVEGA”). Podgrupa „Ukupno šipovi” nije.
+     */
+    private function isGrandTotalLabel(string $label): bool
     {
-        if ($this->isParentUkupnoLabel($label)) {
-            return true;
-        }
         $n = mb_strtolower(trim($label));
+        $n = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $n) ?? $n;
+        $words = preg_split('/\s+/u', trim($n)) ?: [];
+        $rest = [];
+        foreach ($words as $word) {
+            if ($word === '') {
+                continue;
+            }
+            if (in_array($word, ['ukupno', 'укупно', 'zbir', 'збир', 'svega', 'свега', 'sve', 'све', 'suma', 'сума', 'rekapitulacija', 'рекапитулација', 'total', 'totale', 'totalno', 'za', 'i'], true)) {
+                continue;
+            }
+            if (preg_match('/^(ukupn|zbir|sveg|sum[ae]|rekapitulac|total)/u', $word) === 1) {
+                continue;
+            }
+            $rest[] = $word;
+        }
 
-        return $n !== '' && preg_match('/rekapitulac|\b(suma|zbir|svega)\b/u', $n) === 1;
+        return $words !== [] && $rest === [];
+    }
+
+    /**
+     * Imenovan međuzbir između poslednje pozicije i završnog zbira.
+     *
+     * @param  array<int, list<array<string, mixed>>>  $byRow
+     * @param  array<string, array<string, array<string, mixed>>>  $book
+     */
+    private function namedSubgroupBefore(array $byRow, int $floor, int $beforeRow, int $ukupnoIndex, array $book, string $sheetTitle): bool
+    {
+        foreach ($byRow as $row => $rowCells) {
+            $row = (int) $row;
+            if ($row <= $floor || $row >= $beforeRow || ! $this->rowHasUkupnoFormula($rowCells, $ukupnoIndex)) {
+                continue;
+            }
+            $label = $this->descriptionOnRow($rowCells, $book, $sheetTitle);
+            if ($label !== '' && ! $this->isGrandTotalLabel($label)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Širi zbir koji već pokrivaju uže grupe nije poseban međuzbir.
+     *
+     * @param  list<array{row: int, rows: list<int>, label: string}>  $candidates
+     * @return list<array{row: int, rows: list<int>, label: string}>
+     */
+    private function withoutRollupGroups(array $candidates): array
+    {
+        $kept = [];
+        foreach ($candidates as $candidate) {
+            $rollup = false;
+            foreach ($candidates as $other) {
+                if ($other['row'] === $candidate['row']) {
+                    continue;
+                }
+                if (count($candidate['rows']) > count($other['rows']) && $this->coversAll($candidate['rows'], $other['rows'])) {
+                    $rollup = true;
+                    break;
+                }
+            }
+            if (! $rollup) {
+                $kept[] = $candidate;
+            }
+        }
+
+        return $kept;
     }
 
     /**

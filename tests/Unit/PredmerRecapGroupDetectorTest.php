@@ -28,6 +28,40 @@ class PredmerRecapGroupDetectorTest extends TestCase
         $this->assertNotContains('UKUPNO', $labels);
     }
 
+    public function test_zbir_svega_ne_guta_medjuzbirove(): void
+    {
+        $sheet = 'ViK';
+        $cells = [
+            'A12' => ['r' => 12, 't' => 'O1 Deo B _šipovi'],
+            'G12' => ['r' => 12, 'f' => '=SUM(G10:G10)'],
+            'A13' => ['r' => 13, 't' => 'O2 Cevi'],
+            'G13' => ['r' => 13, 'f' => '=SUM(G11:G11)'],
+            'A14' => ['r' => 14, 't' => 'Zbir svega ukupno'],
+            'H14' => ['r' => 14, 'f' => '=G12'],
+        ];
+
+        $detected = $this->detect($cells, $sheet, [10 => true, 11 => true], 11, 6);
+        $labels = array_map(fn (array $group) => $group['label'], $detected['groups']);
+
+        $this->assertSame(['O1 Deo B _šipovi', 'O2 Cevi'], $labels);
+    }
+
+    public function test_medjuzbir_izmedju_pozicija_nije_zbir_svega(): void
+    {
+        $sheet = 'ViK';
+        $cells = [
+            'A12' => ['r' => 12, 't' => 'Ukupno šipovi'],
+            'G12' => ['r' => 12, 'f' => '=SUM(G10:G11)'],
+            'A16' => ['r' => 16, 't' => 'Zbir svega ukupno'],
+            'G16' => ['r' => 16, 'f' => '=SUM(G10:G15)'],
+        ];
+
+        $detected = $this->detect($cells, $sheet, [10 => true, 11 => true, 13 => true, 14 => true, 15 => true], 15, 6);
+        $labels = array_map(fn (array $group) => $group['label'], $detected['groups']);
+
+        $this->assertSame(['Ukupno šipovi'], $labels);
+    }
+
     /**
      * @param  array<string, array<string, mixed>>  $cells
      * @param  array<int, true>  $predmerRows
