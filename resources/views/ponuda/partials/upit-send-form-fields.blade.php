@@ -26,12 +26,31 @@
             'prefillMaterijali' => $prefillMaterijali ?? [],
         ])
 
-        <div class="col-12" id="predlozeniPartneriBlock">
+        @php
+            $predlogDrzava = trim((string) (
+                (($project->drzava ?? '') !== '')
+                    ? $project->drzava
+                    : ($tender->drzava ?? '')
+            ));
+        @endphp
+        <div class="col-12" id="predlozeniPartneriBlock" data-predlog-drzava="{{ $predlogDrzava }}">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                 <label class="form-label fw-semibold mb-0">Predloženi partneri</label>
                 <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="predlozeniPartneriAddSafe">
                     Dodaj sve bez skorašnjeg kontakta
                 </button>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="predlozeniPartneriDrzavaOn" @checked($predlogDrzava !== '')>
+                    <label class="form-check-label" for="predlozeniPartneriDrzavaOn">Filtriraj po zemlji partnera</label>
+                </div>
+                <select class="form-select form-select-sm" id="predlozeniPartneriDrzava" style="max-width: 16rem;" @disabled($predlogDrzava === '')>
+                    <option value="">Izaberite zemlju</option>
+                    @if($predlogDrzava !== '')
+                        <option value="{{ $predlogDrzava }}" selected>{{ $predlogDrzava }}</option>
+                    @endif
+                </select>
             </div>
             <div id="predlozeniPartneriEmpty" class="form-text">
                 Izaberite grupu ili vrstu radova da vidite predlog.

@@ -112,6 +112,23 @@ class PredlozeniPartneriServiceTest extends TestCase
         $this->assertSame([], $this->service->suggest(null, [], []));
     }
 
+    public function test_drzava_filter_keeps_only_partners_in_that_country(): void
+    {
+        $srbija = $this->makePartner('Domaći', 'sr@test.rs', ['drzava' => 'Srbija']);
+        $nemacka = $this->makePartner('Ino', 'de@test.rs', ['drzava' => 'Nemačka']);
+
+        $this->attachCategory($srbija->id, grupa: true);
+        $this->attachCategory($nemacka->id, grupa: true);
+
+        $all = $this->service->suggestionPayload((int) $this->grupa->id);
+        $this->assertEqualsCanonicalizing(['Nemačka', 'Srbija'], $all['drzave']);
+        $this->assertCount(2, $all['data']);
+
+        $filtered = $this->service->suggest((int) $this->grupa->id, [], [], 10, 'srbija');
+        $this->assertCount(1, $filtered);
+        $this->assertSame($srbija->id, $filtered[0]['id']);
+    }
+
     private function createMinimalSchema(): void
     {
         foreach ([

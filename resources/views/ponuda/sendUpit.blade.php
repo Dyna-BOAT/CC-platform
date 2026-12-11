@@ -663,7 +663,38 @@ window.initPredlozeniPartneri = function () {
         document.querySelectorAll('input[name="pozicije_radova_id[]"]').forEach(function (el) {
             if (el.value) params.append('pozicije_radova_id[]', el.value);
         });
+        const drzavaOn = document.getElementById('predlozeniPartneriDrzavaOn');
+        const drzavaSelect = document.getElementById('predlozeniPartneriDrzava');
+        if (drzavaOn && drzavaOn.checked && drzavaSelect && drzavaSelect.value) {
+            params.set('drzava', drzavaSelect.value);
+        }
         return params;
+    }
+
+    function fillDrzave(drzave) {
+        const select = document.getElementById('predlozeniPartneriDrzava');
+        const block = document.getElementById('predlozeniPartneriBlock');
+        if (!select) {
+            return;
+        }
+        const preferred = (block?.dataset.predlogDrzava || '').trim();
+        const current = select.value || preferred;
+        const labels = Array.isArray(drzave) ? drzave.filter(Boolean) : [];
+        const seen = new Set(labels.map(function (label) { return label.toLocaleLowerCase(); }));
+        if (preferred && !seen.has(preferred.toLocaleLowerCase())) {
+            labels.unshift(preferred);
+        }
+        labels.sort(function (a, b) { return a.localeCompare(b, 'sr'); });
+        select.innerHTML = '<option value="">Izaberite zemlju</option>';
+        labels.forEach(function (label) {
+            const option = document.createElement('option');
+            option.value = label;
+            option.textContent = label;
+            if (current && current.toLocaleLowerCase() === label.toLocaleLowerCase()) {
+                option.selected = true;
+            }
+            select.appendChild(option);
+        });
     }
 
     function setState(mode, message) {
@@ -690,7 +721,12 @@ window.initPredlozeniPartneri = function () {
         latest = Array.isArray(rows) ? rows : [];
         listEl.innerHTML = '';
         if (!latest.length) {
-            setState('empty', 'Nema partnera za izabrane kategorije.');
+            const drzavaOn = document.getElementById('predlozeniPartneriDrzavaOn');
+            const drzavaSelect = document.getElementById('predlozeniPartneriDrzava');
+            const filtered = drzavaOn && drzavaOn.checked && drzavaSelect && drzavaSelect.value;
+            setState('empty', filtered
+                ? 'Nema partnera u izabranoj zemlji.'
+                : 'Nema partnera za izabrane kategorije.');
             return;
         }
 
@@ -700,6 +736,7 @@ window.initPredlozeniPartneri = function () {
 
             const reasons = Array.isArray(partner.reasons) ? partner.reasons.join(' · ') : '';
             const email = partner.email || (Array.isArray(partner.emails) && partner.emails[0]) || '';
+            const mesto = [partner.mesto, partner.drzava].filter(Boolean).join(', ');
             const warn = partner.recently_contacted
                 ? '<span class="badge text-bg-warning ms-1">Skorašnji kontakt</span>'
                 : '';
@@ -712,6 +749,7 @@ window.initPredlozeniPartneri = function () {
                             warn +
                         '</div>' +
                         '<div class="small text-muted">' + escapeHtml(reasons) + '</div>' +
+                        (mesto ? '<div class="small">' + escapeHtml(mesto) + '</div>' : '') +
                         (email ? '<div class="small">' + escapeHtml(email) + '</div>' : '') +
                     '</div>' +
                     '<button type="button" class="btn btn-sm btn-outline-primary js-predlozeni-add">Dodaj</button>' +
@@ -744,7 +782,18 @@ window.initPredlozeniPartneri = function () {
                 headers: { 'Accept': 'application/json' },
             })
                 .then(function (res) { return res.ok ? res.json() : { data: [] }; })
-                .then(function (payload) { render(payload.data || []); })
+                .then(function (payload) {
+                    fillDrzave(payload.drzave || []);
+                    const on = document.getElementById('predlozeniPartneriDrzavaOn');
+                    const sel = document.getElementById('predlozeniPartneriDrzava');
+                    if (on && on.checked && sel && !sel.value) {
+                        latest = [];
+                        listEl.innerHTML = '';
+                        setState('empty', 'Izaberite zemlju da suzite predlog.');
+                        return;
+                    }
+                    render(payload.data || []);
+                })
                 .catch(function () { setState('empty', 'Predlog trenutno nije dostupan.'); });
         }, 250);
     }
@@ -757,6 +806,17 @@ window.initPredlozeniPartneri = function () {
                 }
             });
         });
+    }
+
+    const drzavaOn = document.getElementById('predlozeniPartneriDrzavaOn');
+    const drzavaSelect = document.getElementById('predlozeniPartneriDrzava');
+    if (drzavaOn && drzavaSelect && drzavaOn.dataset.bound !== '1') {
+        drzavaOn.dataset.bound = '1';
+        drzavaOn.addEventListener('change', function () {
+            drzavaSelect.disabled = !drzavaOn.checked;
+            loadSuggestions();
+        });
+        drzavaSelect.addEventListener('change', loadSuggestions);
     }
 
     $(document).off('upit:kategorije-changed.predlozeni').on('upit:kategorije-changed.predlozeni', loadSuggestions);

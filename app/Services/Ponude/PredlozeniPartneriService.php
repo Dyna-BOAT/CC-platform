@@ -38,8 +38,48 @@ class PredlozeniPartneriService
         ?int $grupaId,
         array $vrstaIds = [],
         array $pozicijaIds = [],
-        int $limit = self::LIMIT_DEFAULT
+        int $limit = self::LIMIT_DEFAULT,
+        ?string $drzava = null
     ): array {
+        return $this->suggestionPayload($grupaId, $vrstaIds, $pozicijaIds, $limit, $drzava)['data'];
+    }
+
+    /**
+     * @param  list<int|string>  $vrstaIds
+     * @param  list<int|string>  $pozicijaIds
+     * @return array{data: list<array<string, mixed>>, drzave: list<string>}
+     */
+    public function suggestionPayload(
+        ?int $grupaId,
+        array $vrstaIds = [],
+        array $pozicijaIds = [],
+        int $limit = self::LIMIT_DEFAULT,
+        ?string $drzava = null
+    ): array {
+        $rows = $this->rankedRows($grupaId, $vrstaIds, $pozicijaIds);
+        $drzave = $this->distinctDrzave($rows);
+
+        $needle = $this->normalizeDrzava((string) $drzava);
+        if ($needle !== '') {
+            $rows = array_values(array_filter(
+                $rows,
+                fn (array $row): bool => $this->normalizeDrzava((string) ($row['drzava'] ?? '')) === $needle
+            ));
+        }
+
+        return [
+            'data' => array_slice($rows, 0, max(1, $limit)),
+            'drzave' => $drzave,
+        ];
+    }
+
+    /**
+     * @param  list<int|string>  $vrstaIds
+     * @param  list<int|string>  $pozicijaIds
+     * @return list<array<string, mixed>>
+     */
+    private function rankedRows(?int $grupaId, array $vrstaIds, array $pozicijaIds): array
+    {
         $grupaId = $grupaId && $grupaId > 0 ? $grupaId : null;
         $vrstaIds = $this->normalizeIds($vrstaIds);
         $pozicijaIds = $this->normalizeIds($pozicijaIds);
@@ -149,7 +189,38 @@ class PredlozeniPartneriService
             return strcasecmp($a['naziv'], $b['naziv']);
         });
 
-        return array_slice($rows, 0, max(1, $limit));
+        return $rows;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<string>
+     */
+    private function distinctDrzave(array $rows): array
+    {
+        $byKey = [];
+        foreach ($rows as $row) {
+            $label = trim((string) ($row['drzava'] ?? ''));
+            $key = $this->normalizeDrzava($label);
+            if ($key === '' || isset($byKey[$key])) {
+                continue;
+            }
+            $byKey[$key] = $label;
+        }
+
+        $labels = array_values($byKey);
+        usort($labels, 'strcasecmp');
+
+        return $labels;
+    }
+
+    private function normalizeDrzava(string $value): string
+    {
+        $value = mb_strtolower(trim($value));
+        $value = preg_replace('/\s+/u', ' ', $value) ?? $value;
+        $value = preg_replace('/^(republika|republic of|the)\s+/u', '', $value) ?? $value;
+
+        return trim($value);
     }
 
     /**

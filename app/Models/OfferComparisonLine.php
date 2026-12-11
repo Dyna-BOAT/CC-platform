@@ -65,17 +65,7 @@ class OfferComparisonLine extends Model
     {
         $hasQuantity = $this->predmer_kolicina !== null && $this->predmer_kolicina !== '';
         $hasUnit = trim((string) ($this->jm ?? '')) !== '';
-        if (! $hasQuantity && ! $hasUnit) {
-            return false;
-        }
-        $opis = trim((string) ($this->opis ?? ''));
-        if ($opis !== '' && self::opisIsMeasurementClause($opis)) {
-            return false;
-        }
-        if ($opis !== '' && preg_match('/\bukupno\s*:?\s*$/ui', $opis) === 1) {
-            return false;
-        }
-        return true;
+        return $hasQuantity || $hasUnit;
     }
 
     /**

@@ -164,7 +164,7 @@ class PredmerPozSifraSplitTest extends TestCase
         $this->assertFalse(OfferComparisonLine::opisIsMeasurementClause((string) $line->opis));
     }
 
-    public function test_samostalan_red_obracun_po_nije_pozicija(): void
+    public function test_samostalan_red_obracun_po_sa_jm_je_pozicija(): void
     {
         $line = new OfferComparisonLine([
             'opis' => 'Obračun po m3',
@@ -172,7 +172,18 @@ class PredmerPozSifraSplitTest extends TestCase
             'predmer_kolicina' => 10,
         ]);
 
-        $this->assertFalse($line->isObradaPosition());
+        $this->assertTrue($line->isObradaPosition());
         $this->assertTrue(OfferComparisonLine::opisIsMeasurementClause((string) $line->opis));
+    }
+
+    public function test_opis_koji_se_zavrsava_sa_ukupno_ostaje_pozicija(): void
+    {
+        $line = new OfferComparisonLine([
+            'opis' => 'SVEGA IZRADA ŠIPOVA ukupno',
+            'jm' => 'm',
+            'predmer_kolicina' => 50,
+        ]);
+
+        $this->assertTrue($line->isObradaPosition());
     }
 }

@@ -59,9 +59,16 @@ class PoslovniPartneriController extends Controller
         $vrstaIds = (array) $request->input('vrste_radova_id', []);
         $pozicijaIds = (array) $request->input('pozicije_radova_id', []);
         $limit = (int) $request->input('limit', PredlozeniPartneriService::LIMIT_DEFAULT);
+        $drzava = trim((string) $request->input('drzava', ''));
 
-        return response()->json([
-            'data' => $service->suggest($grupaId, $vrstaIds, $pozicijaIds, $limit),
-        ]);
+        return response()->json(
+            $service->suggestionPayload(
+                $grupaId,
+                $vrstaIds,
+                $pozicijaIds,
+                $limit,
+                $drzava !== '' ? $drzava : null
+            )
+        );
     }
 }
