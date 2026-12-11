@@ -186,8 +186,17 @@ class PredmerRecapGroupDetector
             $byRow[$row][] = $cell;
         }
 
+        $guessedUkupno = $this->guessUkupnoIndex($cells, $sheetTitle);
         if ($ukupnoIndex === null) {
-            $ukupnoIndex = $this->guessUkupnoIndex($cells, $sheetTitle);
+            $ukupnoIndex = $guessedUkupno;
+        } elseif (
+            $guessedUkupno !== null
+            && $guessedUkupno !== $ukupnoIndex
+            && ! $this->columnHasAggregateSum($cells, $ukupnoIndex)
+            && $this->columnHasAggregateSum($cells, $guessedUkupno)
+        ) {
+            // Sačuvan indeks nije kolona u kojoj stoje =SUM zbirovi (npr. F na šipovima).
+            $ukupnoIndex = $guessedUkupno;
         }
         if ($ukupnoIndex === null) {
             return $empty;
@@ -533,6 +542,27 @@ class PredmerRecapGroupDetector
     /**
      * @param  array<string, array<string, mixed>>  $cells
      */
+    private function columnHasAggregateSum(array $cells, int $index): bool
+    {
+        foreach ($cells as $coord => $cell) {
+            if (! is_array($cell) || ! is_string($coord)) {
+                continue;
+            }
+            $formula = trim((string) ($cell['f'] ?? $cell['formula'] ?? ''));
+            if (preg_match('/\bSUM(?:IF|IFS)?\s*\(/i', $formula) !== 1) {
+                continue;
+            }
+            if ($this->coordColumn($coord) === $index) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<string, array<string, mixed>>  $cells
+     */
     private function guessUkupnoIndex(array $cells, string $sheetTitle): ?int
     {
         $counts = [];
@@ -555,13 +585,9 @@ class PredmerRecapGroupDetector
             return null;
         }
         arsort($counts);
-        $letter = (string) array_key_first($counts);
 
-        try {
-            return Coordinate::columnIndexFromString($letter) - 1;
-        } catch (\Throwable) {
-            return null;
-        }
+        // Ključ je već indeks kolone (A = 0), ne slovo.
+        return (int) array_key_first($counts);
     }
 
     /**
