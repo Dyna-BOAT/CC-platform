@@ -31,6 +31,7 @@ class PredmerRecapGroupDetector
         }
 
         $predmerRows = [];
+        $positionRows = [];
         $maxPredmer = [];
         $qtyPredmer = [];
         $rowsByMatch = [];
@@ -55,6 +56,9 @@ class PredmerRecapGroupDetector
             }
             $predmerRows[$key][$excelRow] = true;
             $maxPredmer[$key] = max($maxPredmer[$key] ?? 0, $excelRow);
+            if ($line->isObradaPosition()) {
+                $positionRows[$key][$excelRow] = true;
+            }
             $qty = $line->predmer_kolicina;
             if ($qty !== null && $qty !== '') {
                 $qtyPredmer[$key] = max($qtyPredmer[$key] ?? 0, $excelRow);
@@ -96,7 +100,8 @@ class PredmerRecapGroupDetector
                 $title,
                 $ukupnoIndex,
                 $predmerRows[$bucketKey] ?? [],
-                (int) ($maxPredmer[$bucketKey] ?? 0)
+                (int) ($maxPredmer[$bucketKey] ?? 0),
+                $positionRows[$bucketKey] ?? []
             );
             if ($detected['groups'] === []) {
                 continue;
@@ -156,9 +161,10 @@ class PredmerRecapGroupDetector
      * @param  array<string, array<string, mixed>>  $cells
      * @param  array<string, array<string, array<string, mixed>>>  $book
      * @param  array<int, true>  $predmerRows
+     * @param  array<int, true>  $positionRows
      * @return array{groups: list<array{id: string, label: string, ranges: list<array{0: int, 1: int}>}>, nulla_label: string}
      */
-    private function detectSheet(array $cells, array $book, string $sheetTitle, ?int $ukupnoIndex, array $predmerRows, int $maxPredmer): array
+    private function detectSheet(array $cells, array $book, string $sheetTitle, ?int $ukupnoIndex, array $predmerRows, int $maxPredmer, array $positionRows = []): array
     {
         $empty = ['groups' => [], 'nulla_label' => 'NULLA'];
         if ($cells === [] || $predmerRows === [] || $maxPredmer < 1) {
@@ -191,6 +197,9 @@ class PredmerRecapGroupDetector
         $coverageLimit = max($maxPredmer, $floor);
         $candidates = [];
         foreach ($byRow as $row => $rowCells) {
+            if (isset($positionRows[(int) $row])) {
+                continue;
+            }
             $label = $this->descriptionOnRow($rowCells, $book, $sheetTitle);
             if ($label === '' || $this->isGrandTotalLabel($label)) {
                 continue;
@@ -202,7 +211,7 @@ class PredmerRecapGroupDetector
                     continue;
                 }
                 $formula = trim((string) ($cell['f'] ?? $cell['formula'] ?? ''));
-                if ($formula === '' || ! str_starts_with(ltrim($formula), '=')) {
+                if (! $this->isAggregateFormula($formula)) {
                     continue;
                 }
                 foreach ($this->totalCoverage($book, $sheetTitle, $formula, $ukupnoIndex, $predmerRows, 0, $seen) as $coveredRow) {
@@ -328,6 +337,22 @@ class PredmerRecapGroupDetector
         }
 
         return $words !== [] && $rest === [];
+    }
+
+    /**
+     * Zbir drugih redova. Proizvod količine i cene je pozicija.
+     */
+    private function isAggregateFormula(string $formula): bool
+    {
+        $formula = trim($formula);
+        if ($formula === '' || ! str_starts_with(ltrim($formula), '=')) {
+            return false;
+        }
+        if (preg_match('/\bSUM(?:IF|IFS)?\s*\(/i', $formula) === 1) {
+            return true;
+        }
+
+        return ! str_contains($formula, '*');
     }
 
     /**

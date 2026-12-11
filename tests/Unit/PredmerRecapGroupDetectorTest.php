@@ -75,12 +75,38 @@ class PredmerRecapGroupDetectorTest extends TestCase
         $this->assertSame([], $detector->groupIdsForRow($groups, 41));
     }
 
+    public function test_pojedinacna_pozicija_nije_medjuzbir(): void
+    {
+        $sheet = 'O1 Deo B _šipovi';
+        $cells = [
+            'A12' => ['r' => 12, 't' => 'SVEGA ZEMLJANI RADOVI'],
+            'G12' => ['r' => 12, 'f' => '=SUM(G10:G11)'],
+            'A13' => ['r' => 13, 't' => 'Izvođenje probnih ab šipova prečnika Ø400mm'],
+            'G13' => ['r' => 13, 'f' => '=E13*F13'],
+            'A14' => ['r' => 14, 't' => 'Statičko ispitivanje šipova (SLT)'],
+            'G14' => ['r' => 14, 'f' => '=SUM(G10:G10)'],
+        ];
+
+        $detected = $this->detect(
+            $cells,
+            $sheet,
+            [10 => true, 11 => true, 13 => true, 14 => true],
+            14,
+            6,
+            [13 => true, 14 => true]
+        );
+        $labels = array_map(fn (array $group) => $group['label'], $detected['groups']);
+
+        $this->assertSame(['SVEGA ZEMLJANI RADOVI'], $labels);
+    }
+
     /**
      * @param  array<string, array<string, mixed>>  $cells
      * @param  array<int, true>  $predmerRows
+     * @param  array<int, true>  $positionRows
      * @return array{groups: list<array{id: string, label: string, ranges: list<array{0: int, 1: int}>}>, nulla_label: string}
      */
-    private function detect(array $cells, string $sheet, array $predmerRows, int $maxPredmer, int $ukupnoIndex): array
+    private function detect(array $cells, string $sheet, array $predmerRows, int $maxPredmer, int $ukupnoIndex, array $positionRows = []): array
     {
         $method = new ReflectionMethod(PredmerRecapGroupDetector::class, 'detectSheet');
         $method->setAccessible(true);
@@ -92,7 +118,8 @@ class PredmerRecapGroupDetectorTest extends TestCase
             $sheet,
             $ukupnoIndex,
             $predmerRows,
-            $maxPredmer
+            $maxPredmer,
+            $positionRows
         );
     }
 }
