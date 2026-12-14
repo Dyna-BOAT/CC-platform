@@ -4,8 +4,10 @@ namespace App\Http\Middleware;
 
 use App\Models\ListaPonuda;
 use App\Models\PonudaDokument;
+use App\Models\Tender;
 use App\Support\TenderTeamAccess;
 use App\Support\WorksSiteRoles;
+use Illuminate\Support\Facades\Schema;
 use Closure;
 use Illuminate\Http\Request;
 
@@ -39,7 +41,8 @@ class BlockTenderCommercialAccess
             TenderTeamAccess::isDocumentationRestrictedUser($request->user())
                 && ! $isTechnicalAnalysisRoute
                 && ! (WorksSiteRoles::limitsOfferView($request->user()) && $limitedOfferRoute)
-                && ! self::worksLeadProcessesThisOffer($request),
+                && ! self::worksLeadProcessesThisOffer($request)
+                && ! self::userIsOnRouteTender($request),
             403,
             'Imate pristup ulaznoj tenderskoj dokumentaciji, ali ne i cenama, ponudama i finansijskom delu.'
         );
@@ -69,6 +72,40 @@ class BlockTenderCommercialAccess
         }
 
         return WorksSiteRoles::seesOwnOfferDetails($user, $ponuda instanceof ListaPonuda ? $ponuda : null);
+    }
+
+    private static function userIsOnRouteTender(Request $request): bool
+    {
+        $user = $request->user();
+        $tender = self::routeTender($request);
+        if (! $user || ! $tender instanceof Tender) {
+            return false;
+        }
+
+        try {
+            return TenderTeamAccess::userInTenderTeam($user, $tender);
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    private static function routeTender(Request $request): ?Tender
+    {
+        foreach (['tender', 'tenderId'] as $name) {
+            $value = self::routeParameter($request, $name);
+            if ($value instanceof Tender) {
+                return $value;
+            }
+            if (! is_numeric($value) || (int) $value < 1 || ! Schema::hasTable('tenders')) {
+                continue;
+            }
+            $tender = Tender::query()->find((int) $value);
+            if ($tender instanceof Tender) {
+                return $tender;
+            }
+        }
+
+        return null;
     }
 
     private static function routeParameter(Request $request, string $name): mixed

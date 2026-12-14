@@ -233,13 +233,17 @@ class PredmerRecapGroupDetector
             $rows = array_keys($covered);
             sort($rows);
             $onPredmer = [];
+            $touchesWork = false;
             foreach ($rows as $coveredRow) {
-                if ($coveredRow === (int) $row || $coveredRow > $coverageLimit || ! isset($predmerRows[$coveredRow])) {
+                if ($coveredRow === (int) $row) {
                     continue;
+                }
+                if ($coveredRow <= $coverageLimit || isset($predmerRows[$coveredRow])) {
+                    $touchesWork = true;
                 }
                 $onPredmer[] = $coveredRow;
             }
-            if ($onPredmer === []) {
+            if ($onPredmer === [] || ! $touchesWork) {
                 continue;
             }
             $rows = $onPredmer;

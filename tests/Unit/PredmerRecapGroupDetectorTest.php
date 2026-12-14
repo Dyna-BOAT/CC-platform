@@ -128,9 +128,11 @@ class PredmerRecapGroupDetectorTest extends TestCase
         $this->assertSame(['SVEGA ZEMLJANI RADOVI :', 'SVEGA IZRADA ŠIPOVA :'], $labels);
         $zemljani = $detected['groups'][0]['ranges'];
         $sipovi = $detected['groups'][1]['ranges'];
-        $this->assertContains([17, 22], $zemljani);
+        $this->assertContains([17, 23], $zemljani);
+        $this->assertTrue($this->rangeCovers($sipovi, 28));
         $this->assertTrue($this->rangeCovers($sipovi, 29));
         $this->assertTrue($this->rangeCovers($sipovi, 44));
+        $this->assertTrue($this->rangeCovers($sipovi, 49));
         $this->assertFalse($this->rangeCovers($sipovi, 24));
     }
 

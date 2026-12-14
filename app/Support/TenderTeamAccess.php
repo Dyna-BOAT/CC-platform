@@ -142,7 +142,7 @@ class TenderTeamAccess
             return self::canAccessAssignedTender($user, $tender);
         }
 
-        return $user->hasAnyRole([
+        if ($user->hasAnyRole([
             'admin', 'superadmin',
             'Direktor', 'Izvrsni direktor', 'Tehnicki direktor', 'Operativni',
             'Rukovodilac službe tehnicke pripreme', 'Rukovodilac sluzbe tehnicke pripreme',
@@ -151,7 +151,11 @@ class TenderTeamAccess
             'Rukovodilac projektnog biroa', 'Rukovodilac sektora projektovanja', 'Rukovodilac pravne službe',
             'Koordinator projekta',
             'Pravnik',
-        ]);
+        ])) {
+            return true;
+        }
+
+        return self::userInTenderTeam($user, $tender);
     }
 
     /** Tim za dokumentaciju: postojeća prava, plus rukovodilac ili direktor koji dodaje članove odeljenja. */
@@ -180,7 +184,11 @@ class TenderTeamAccess
             return self::canAccessAssignedTender($user, $tender);
         }
 
-        return self::hasCommercialRole($user);
+        if (self::hasCommercialRole($user)) {
+            return true;
+        }
+
+        return self::userInTenderTeam($user, $tender);
     }
 
     /** Ulazna tenderska dokumentacija i AI analiza, bez cena i ponuda. */
@@ -244,14 +252,18 @@ class TenderTeamAccess
             return self::canAccessAssignedTender($user, $tender);
         }
 
-        return $user->hasAnyRole([
+        if ($user->hasAnyRole([
             'admin', 'superadmin',
             'Direktor', 'Izvrsni direktor', 'Tehnicki direktor', 'Operativni',
             'Rukovodilac službe tehnicke pripreme', 'Rukovodilac sluzbe tehnicke pripreme',
             'Referent tehnicke pripreme',
             'Rukovodilac službe nabavke', 'Rukovodilac sluzbe nabavke',
             'Rukovodilac nabavke', 'Menadžer službe nabavke',
-        ]);
+        ])) {
+            return true;
+        }
+
+        return self::userInTenderTeam($user, $tender);
     }
 
     /** Brisanje tendera — kreator ili admin. */

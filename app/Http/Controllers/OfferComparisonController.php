@@ -9487,6 +9487,10 @@ class OfferComparisonController extends Controller
         if ($line->predmer_kolicina !== null && $line->predmer_kolicina !== '') {
             return $this->saneQuantity((float) $line->predmer_kolicina);
         }
+        $guessed = $this->guessQtyFromGridRow($comparison, $line);
+        if ($guessed !== null) {
+            return $guessed;
+        }
 
         return null;
     }
@@ -9652,7 +9656,7 @@ class OfferComparisonController extends Controller
             $this->attachListGridRows($comparison);
             $selected = $comparison->lines
                 ->filter(fn ($line) => $line->in_predmer
-                    && $comparison->lineCountsForObrada($line)
+                    && ! $comparison->sheetExcludedFromObrada($line->source_file, $line->source_sheet)
                     && $line->hasChosenPrice())
                 ->values();
             if ($selected->isEmpty()) {
@@ -10011,7 +10015,7 @@ class OfferComparisonController extends Controller
         }
         foreach ($lines as $line) {
             $key = trim((string) ($line->source_file ?? '')).'|'.trim((string) ($line->source_sheet ?? ''));
-            if (! isset($buckets[$key]) || ! $comparison->lineCountsForObrada($line)) {
+            if (! isset($buckets[$key]) || $comparison->sheetExcludedFromObrada($line->source_file, $line->source_sheet)) {
                 continue;
             }
             $buckets[$key]['total']++;
@@ -10022,11 +10026,7 @@ class OfferComparisonController extends Controller
             if (! is_array($composedLine) || empty($composedLine['source_bid_id']) || ($composedLine['cena'] ?? null) === null || $composedLine['cena'] === '') {
                 continue;
             }
-            $qty = ($composedLine['kolicina'] ?? null);
-            $qty = ($qty === null || $qty === '') ? null : (float) $qty;
-            if ($qty === null && $line->predmer_kolicina !== null && $line->predmer_kolicina !== '') {
-                $qty = (float) $line->predmer_kolicina;
-            }
+            $qty = $this->recapFormulaQuantity($comparison, $line, $composedLine);
             if ($qty === null) {
                 continue;
             }
