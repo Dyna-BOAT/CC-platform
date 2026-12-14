@@ -48,10 +48,7 @@
                                                 ? ('Izmenjena količina na istoj poziciji. Predmer: '.$fmt($row['predmer_kolicina'] ?? null).' · Ponuda: '.$fmt($v['kolicina'] ?? null).' · '.$pickTitle)
                                                 : $pickTitle);
                                         $bidQtyForTotal = ($v['kolicina'] ?? null);
-                                        if (($bidQtyForTotal === null || $bidQtyForTotal === '') && $bid->isRucnaKalkulacija() && isset($row['formula_kolicina']) && $row['formula_kolicina'] !== '') {
-                                            $bidQtyForTotal = $row['formula_kolicina'];
-                                        }
-                                        if ($bidQtyForTotal === null || $bidQtyForTotal === '') {
+                                        if (! $bid->isRucnaKalkulacija() && ($bidQtyForTotal === null || $bidQtyForTotal === '')) {
                                             $bidQtyForTotal = $row['predmer_kolicina'] ?? null;
                                         }
                                         $jcNoteForTotal = is_array($rowNotes['b:'.$bid->id.':jc'] ?? null) ? ($rowNotes['b:'.$bid->id.':jc']['text'] ?? null) : null;
@@ -69,8 +66,12 @@
                                     @foreach(\App\Support\PredmerHeaderColumns::forBidDisplay($bidColumns, $bid->isRucnaKalkulacija()) as $bidCol)
                                         @php
                                             $kind = $bidCol['kind'] ?? 'other';
-                                            $offerGridHeaders = is_array($v['excel_headers'] ?? null) ? $v['excel_headers'] : [];
-                                            $offerGridCells = is_array($v['excel_cells'] ?? null) ? $v['excel_cells'] : [];
+                                            $offerGridHeaders = $bid->isRucnaKalkulacija()
+                                                ? []
+                                                : (is_array($v['excel_headers'] ?? null) ? $v['excel_headers'] : []);
+                                            $offerGridCells = $bid->isRucnaKalkulacija()
+                                                ? []
+                                                : (is_array($v['excel_cells'] ?? null) ? $v['excel_cells'] : []);
                                             $predmerGridHeaders = is_array($row['grid_headers'] ?? null) ? $row['grid_headers'] : [];
                                             $predmerGridCells = is_array($row['grid_cells'] ?? null) ? $row['grid_cells'] : [];
                                             $predmerGridIndex = (int) ($bidCol['index'] ?? 0);
@@ -122,7 +123,7 @@
                                                     @if($showOverrideInValue)
                                                         {{ $gridCellOverride }}
                                                     @elseif($bid->isRucnaKalkulacija())
-                                                        {!! $row['opis_html'] ?? '—' !!}
+                                                        —
                                                     @elseif($v['missing'])
                                                         <span class="small">nema</span>
                                                     @elseif($v['added'])
@@ -138,9 +139,6 @@
                                         @elseif($kind === 'kolicina')
                                             @php
                                                 $kolShow = $v['kolicina'] ?? null;
-                                                if (($kolShow === null || $kolShow === '') && $bid->isRucnaKalkulacija()) {
-                                                    $kolShow = $row['formula_kolicina'] ?? $row['predmer_kolicina'] ?? null;
-                                                }
                                                 $kolOriginal = $hasOfferGridCell
                                                     ? ($offerGridText !== '' ? $offerGridText : '—')
                                                     : $fmt($kolShow);
@@ -301,9 +299,6 @@
                                                     @else
                                                         @php
                                                             $ispShow = ($v['isporuka'] ?? '') !== '' ? (string) $v['isporuka'] : '';
-                                                            if ($ispShow === '' && $bid->isRucnaKalkulacija() && ($row['predmer_isporuka'] ?? '') !== '') {
-                                                                $ispShow = (string) $row['predmer_isporuka'];
-                                                            }
                                                         @endphp
                                                         {{ $ispShow !== '' ? $ispShow : '—' }}
                                                     @endif
@@ -329,18 +324,9 @@
                                             </td>
                                         @else
                                             @php
-                                                $otherText = $offerGridIndex !== null ? ($offerGridText !== '' ? $offerGridText : '—') : '—';
-                                                if ($bid->isRucnaKalkulacija()) {
-                                                    $gridCells = $row['grid_cells'] ?? null;
-                                                    $gridIndex = $bidCol['index'] ?? null;
-                                                    if (is_array($gridCells) && $gridIndex !== null && array_key_exists((int) $gridIndex, $gridCells)) {
-                                                        $gridCell = $gridCells[(int) $gridIndex];
-                                                        $otherText = is_scalar($gridCell) ? trim((string) $gridCell) : '';
-                                                        if ($otherText === '') {
-                                                            $otherText = '—';
-                                                        }
-                                                    }
-                                                }
+                                                $otherText = $bid->isRucnaKalkulacija()
+                                                    ? '—'
+                                                    : ($offerGridIndex !== null ? ($offerGridText !== '' ? $offerGridText : '—') : '—');
                                             @endphp
                                             <td class="{{ $v['css'] }} {{ $unmatchedClass }} {{ $gridCellClass }} oc-tip {{ $otherText === '—' ? 'text-muted' : '' }}"
                                                 data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $bidHover }} {{ $gridCellTitle }}"

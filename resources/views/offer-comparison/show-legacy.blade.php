@@ -5502,7 +5502,8 @@ document.addEventListener('click', function (e) {
             || host.getAttribute('data-bid-kind') === 'kolicina'
             || (data && (data.jm_qty_role === 'kolicina' || data.predmer_qty_updated))
             || /^(p:(kol|kolicina))$/.test(toolsKey));
-        if (trNow && (qtyCell || isCenaHost) && !isOfferKolHost) {
+        const manualCalcHost = host.getAttribute('data-bid-manual-calculation') === '1';
+        if (trNow && (qtyCell || isCenaHost) && !isOfferKolHost && !manualCalcHost) {
             const typedQty = qtyCell ? saneQty(parseAmountText(saved)) : NaN;
             const serverQty = saneQty(parseAmountText(data && data.predmer_kolicina));
             const qtyN = Number.isFinite(typedQty) ? typedQty : serverQty;
@@ -5521,7 +5522,9 @@ document.addEventListener('click', function (e) {
             }
         }
         // Faza predmer (ovaj odgovor) vs faza Excel (poseban poziv).
-        if (data && (data.recalculated || data.predmer_qty_updated || data.predmer || data.rucna)
+        if (data && data.rucna && !data.recalculated && typeof window.ocFlashAutosave === 'function') {
+            window.ocFlashAutosave('Ručna kalkulacija sačuvana');
+        } else if (data && (data.recalculated || data.predmer_qty_updated || data.predmer)
             && typeof window.ocFlashAutosave === 'function') {
             window.ocFlashAutosave('Predmer ažuriran');
         }

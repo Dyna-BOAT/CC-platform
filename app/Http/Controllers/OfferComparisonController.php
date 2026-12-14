@@ -2423,9 +2423,14 @@ class OfferComparisonController extends Controller
                 if (preg_match('/^b:(\d+):jc/', $cellKey, $offerJcMatch)) {
                     $offerBidIdForPredmer = (int) $offerJcMatch[1];
                 }
-                $shouldPushPredmer = $forcePredmerSync
-                    || ($rucna !== [] && $offerBidIdForPredmer > 0
-                        && $this->selectedSlotForBid($line, $offerBidIdForPredmer, $comparison) !== null);
+                // Ručna kalkulacija se ne vezuje za drugu ponudu. Predmer se menja
+                // samo ako je baš ta ručna ponuda već izabrana.
+                $rucnaIsSelected = $rucna !== []
+                    && $offerBidIdForPredmer > 0
+                    && $this->selectedSlotForBid($line, $offerBidIdForPredmer, $comparison) !== null;
+                $shouldPushPredmer = $rucna === []
+                    ? $forcePredmerSync
+                    : $rucnaIsSelected;
                 if ($shouldPushPredmer && $text !== '') {
                     $predmerKey = $this->predmerUnitNoteCellKey($comparison, $line)
                         ?? 'p:cena';
@@ -3728,7 +3733,8 @@ class OfferComparisonController extends Controller
 
     /**
      * Olovka ili digitron na jediničnoj ceni ručne kalkulacije.
-     * Broj posle poslednjeg = (ili ceo tekst ako je broj) ide u cena; ukupno je cena × količina predmera.
+     * Broj ide samo u tu ponudu. Ukupno je cena × količina te ponude.
+     * Ne prepisuje cenu ponude koja je ranije izabrana i ne vuče tuđe cene.
      *
      * @return array<string, mixed>
      */
@@ -3744,7 +3750,13 @@ class OfferComparisonController extends Controller
         }
 
         $cena = $text === '' ? null : ManualCalcPrice::fromText($text);
-        $kolicina = $this->predmerQuantity($comparison, $line);
+        $existing = OfferComparisonLineValue::query()
+            ->where('offer_comparison_line_id', $line->id)
+            ->where('offer_comparison_bid_id', $bid->id)
+            ->first();
+        $kolicina = ($existing && $existing->kolicina !== null && $existing->kolicina !== '')
+            ? (float) $existing->kolicina
+            : null;
         $ukupno = ($cena !== null && $kolicina !== null) ? round($cena * $kolicina, 4) : null;
         $status = OfferComparisonLineValue::STATUS_OK;
         if ($cena !== null && $line->predmer_cena !== null && abs((float) $line->predmer_cena - $cena) > 0.01) {
@@ -3772,6 +3784,7 @@ class OfferComparisonController extends Controller
             'rucna_ukupno' => $ukupno,
         ];
 
+        // Unos u ovu kolonu ne dira cenu ponude koja je ranije izabrana.
         $slot = $this->selectedSlotForBid($line, $bidId, $comparison);
         if ($slot === null) {
             return $payload;
@@ -5814,7 +5827,7 @@ class OfferComparisonController extends Controller
                 ],
             ]);
 
-            $predmerLines = $comparison->lines()->where('in_predmer', true)->get(['id', 'opis', 'predmer_kolicina']);
+            $predmerLines = $comparison->lines()->where('in_predmer', true)->get(['id']);
             $now = now();
             $rows = [];
             foreach ($predmerLines as $line) {
@@ -5822,10 +5835,10 @@ class OfferComparisonController extends Controller
                     'offer_comparison_line_id' => $line->id,
                     'offer_comparison_bid_id' => $bid->id,
                     'status' => OfferComparisonLineValue::STATUS_OK,
-                    'kolicina' => $line->predmer_kolicina,
+                    'kolicina' => null,
                     'cena' => null,
                     'ukupno' => null,
-                    'opis' => $line->opis,
+                    'opis' => null,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];
