@@ -3733,8 +3733,8 @@ class OfferComparisonController extends Controller
 
     /**
      * Olovka ili digitron na jediničnoj ceni ručne kalkulacije.
-     * Broj ide samo u tu ponudu. Ukupno je cena × količina te ponude.
-     * Ne prepisuje cenu ponude koja je ranije izabrana i ne vuče tuđe cene.
+     * Broj ide samo u tu ponudu. Ukupno je cena × količina pozicije.
+     * Jedinica mere i količina dolaze sa predmera. Tuđe cene se ne prepisuju.
      *
      * @return array<string, mixed>
      */
@@ -3756,7 +3756,7 @@ class OfferComparisonController extends Controller
             ->first();
         $kolicina = ($existing && $existing->kolicina !== null && $existing->kolicina !== '')
             ? (float) $existing->kolicina
-            : null;
+            : $this->predmerQuantity($comparison, $line);
         $ukupno = ($cena !== null && $kolicina !== null) ? round($cena * $kolicina, 4) : null;
         $status = OfferComparisonLineValue::STATUS_OK;
         if ($cena !== null && $line->predmer_cena !== null && abs((float) $line->predmer_cena - $cena) > 0.01) {
@@ -5827,7 +5827,7 @@ class OfferComparisonController extends Controller
                 ],
             ]);
 
-            $predmerLines = $comparison->lines()->where('in_predmer', true)->get(['id']);
+            $predmerLines = $comparison->lines()->where('in_predmer', true)->get(['id', 'predmer_kolicina']);
             $now = now();
             $rows = [];
             foreach ($predmerLines as $line) {
@@ -5835,7 +5835,7 @@ class OfferComparisonController extends Controller
                     'offer_comparison_line_id' => $line->id,
                     'offer_comparison_bid_id' => $bid->id,
                     'status' => OfferComparisonLineValue::STATUS_OK,
-                    'kolicina' => null,
+                    'kolicina' => $line->predmer_kolicina,
                     'cena' => null,
                     'ukupno' => null,
                     'opis' => null,

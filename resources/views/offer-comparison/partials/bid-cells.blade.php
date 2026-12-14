@@ -48,8 +48,8 @@
                                                 ? ('Izmenjena količina na istoj poziciji. Predmer: '.$fmt($row['predmer_kolicina'] ?? null).' · Ponuda: '.$fmt($v['kolicina'] ?? null).' · '.$pickTitle)
                                                 : $pickTitle);
                                         $bidQtyForTotal = ($v['kolicina'] ?? null);
-                                        if (! $bid->isRucnaKalkulacija() && ($bidQtyForTotal === null || $bidQtyForTotal === '')) {
-                                            $bidQtyForTotal = $row['predmer_kolicina'] ?? null;
+                                        if ($bidQtyForTotal === null || $bidQtyForTotal === '') {
+                                            $bidQtyForTotal = $row['formula_kolicina'] ?? $row['predmer_kolicina'] ?? null;
                                         }
                                         $jcNoteForTotal = is_array($rowNotes['b:'.$bid->id.':jc'] ?? null) ? ($rowNotes['b:'.$bid->id.':jc']['text'] ?? null) : null;
                                         $bidJcForTotal = \App\Support\ManualCalcPrice::fromText(is_scalar($jcNoteForTotal) ? (string) $jcNoteForTotal : null);
@@ -139,6 +139,9 @@
                                         @elseif($kind === 'kolicina')
                                             @php
                                                 $kolShow = $v['kolicina'] ?? null;
+                                                if ($bid->isRucnaKalkulacija() && ($kolShow === null || $kolShow === '')) {
+                                                    $kolShow = $row['formula_kolicina'] ?? $row['predmer_kolicina'] ?? null;
+                                                }
                                                 $kolOriginal = $hasOfferGridCell
                                                     ? ($offerGridText !== '' ? $offerGridText : '—')
                                                     : $fmt($kolShow);
@@ -307,9 +310,17 @@
                                             </td>
                                         @elseif($kind === 'jm')
                                             @php
+                                                $jmFromPredmer = trim((string) ($row['jm'] ?? ''));
+                                                if ($jmFromPredmer === '' && $bid->isRucnaKalkulacija()) {
+                                                    $jmCells = is_array($row['grid_cells'] ?? null) ? $row['grid_cells'] : [];
+                                                    $jmIndex = $bidCol['index'] ?? null;
+                                                    if ($jmIndex !== null && array_key_exists((int) $jmIndex, $jmCells) && is_scalar($jmCells[(int) $jmIndex])) {
+                                                        $jmFromPredmer = trim((string) $jmCells[(int) $jmIndex]);
+                                                    }
+                                                }
                                                 $jmOriginal = $hasOfferGridCell
                                                     ? ($offerGridText !== '' ? $offerGridText : '—')
-                                                    : ((($row['jm'] ?? '') !== '' && ($row['jm'] ?? null) !== null) ? $row['jm'] : '—');
+                                                    : ($jmFromPredmer !== '' ? $jmFromPredmer : '—');
                                                 $jmHasIzmena = $gridCellOverride !== '';
                                             @endphp
                                             <td class="{{ $v['css'] }} {{ $unmatchedClass }} {{ $gridCellClass }} oc-tip {{ $jmHasIzmena ? 'oc-cell-has-izmena' : '' }}"
