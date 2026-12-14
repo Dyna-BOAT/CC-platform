@@ -1817,7 +1817,7 @@
         @if($comparison->bids->isNotEmpty())
         <div class="card mb-3">
             <div class="card-header py-2 small fw-semibold d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <button type="button" class="btn btn-link btn-sm text-dark text-decoration-none fw-semibold p-0 collapsed" id="oc-bid-docs-toggle" data-bs-toggle="collapse" data-bs-target="#oc-bid-docs" aria-expanded="false" aria-controls="oc-bid-docs">
+                <button type="button" class="btn btn-sm btn-outline-dark collapsed" id="oc-bid-docs-toggle" data-bs-toggle="collapse" data-bs-target="#oc-bid-docs" aria-expanded="false" aria-controls="oc-bid-docs">
                     Ponude u obradi
                     <i class="bi bi-chevron-down"></i>
                 </button>
@@ -2185,7 +2185,7 @@
                         @endif
                     </div>
                 </div>
-                <div class="collapse" id="oc-tender-docs-files">
+                <div class="collapse {{ session('sheet_oznaka_saved') ? 'show' : '' }}" id="oc-tender-docs-files">
                     <div class="card-body py-2">
                         <div class="small text-muted mb-2">Jedan Excel fajl, ispod njega njegovi sheetovi. Čekboks fajla ga uključuje u prikaz predmera. Čekboks sheeta određuje da li taj sheet ulazi u poređenje. Komentar sheeta vidi ceo tenderski tim. Ko na sheetu poveže poziciju sa ponudom ulazi na listu Obrađuju.</div>
             <div class="d-flex flex-column gap-2 small" id="cmp-file-filters">

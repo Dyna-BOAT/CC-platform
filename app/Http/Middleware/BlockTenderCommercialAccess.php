@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\ListaPonuda;
+use App\Models\OfferComparison;
 use App\Models\PonudaDokument;
 use App\Models\Tender;
 use App\Support\TenderTeamAccess;
@@ -102,6 +103,21 @@ class BlockTenderCommercialAccess
             $tender = Tender::query()->find((int) $value);
             if ($tender instanceof Tender) {
                 return $tender;
+            }
+        }
+
+        $comparison = self::routeParameter($request, 'comparison');
+        if ($comparison instanceof OfferComparison) {
+            $comparison->loadMissing('tender');
+
+            return $comparison->tender instanceof Tender ? $comparison->tender : null;
+        }
+        if (is_numeric($comparison) && (int) $comparison > 0 && Schema::hasTable('offer_comparisons')) {
+            $comparison = OfferComparison::query()->find((int) $comparison);
+            if ($comparison instanceof OfferComparison) {
+                $comparison->loadMissing('tender');
+
+                return $comparison->tender instanceof Tender ? $comparison->tender : null;
             }
         }
 

@@ -169,6 +169,9 @@ class OfferComparison extends Model
     /** @var list<string> */
     public const SHEET_ROLES_OUTSIDE_OBRADA = ['opis', 'legenda', 'prilog', 'rekapitulacija'];
 
+    /** @var list<string> Nisu u listi sheetova grida. Rekapitulacija ostaje u gridu. */
+    public const SHEET_ROLES_OUTSIDE_GRID = ['opis', 'legenda', 'prilog'];
+
     public function lineIsFullyCovered(OfferComparisonLine $line): bool
     {
         if ($this->sheetExcludedFromObrada($line->source_file, $line->source_sheet) || ! $line->isObradaPosition()) {
@@ -206,6 +209,11 @@ class OfferComparison extends Model
     public function sheetExcludedFromObrada(?string $file, ?string $sheet): bool
     {
         return in_array($this->sheetRole($file, $sheet), self::SHEET_ROLES_OUTSIDE_OBRADA, true);
+    }
+
+    public function sheetExcludedFromObradaGrid(?string $file, ?string $sheet): bool
+    {
+        return in_array($this->sheetRole($file, $sheet), self::SHEET_ROLES_OUTSIDE_GRID, true);
     }
 
     public function lineCountsForObrada(OfferComparisonLine $line): bool

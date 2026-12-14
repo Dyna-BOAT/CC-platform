@@ -1267,7 +1267,8 @@ class OfferComparisonController extends Controller
         OfferComparisonComposer $composer
     ) {
         $this->ensureTables();
-        $predmerOnly = TenderTeamAccess::isDocumentationRestrictedUser($request->user());
+        $predmerOnly = TenderTeamAccess::isDocumentationRestrictedUser($request->user())
+            && ! $this->teamMemberSeesOffers($request, $comparison);
         if ($predmerOnly) {
             $this->authorizeTechnicalOnlyComparison($request, $comparison);
         }
@@ -1290,7 +1291,7 @@ class OfferComparisonController extends Controller
             $sheetCatalog = $this->sheetCatalog($comparison);
             $sheetFilterOptions = array_values(array_filter(
                 $sheetCatalog,
-                fn (array $row) => ($row['sheet'] ?? '') !== '' || ($row['file'] ?? '') !== ''
+                fn (array $row) => $this->sheetStaysInObradaGrid($comparison, $row)
             ));
             $firstSheet = $sheetFilterOptions[0] ?? null;
             if ($request->input('prikaz') === 'sve' && $firstSheet) {
@@ -1301,7 +1302,7 @@ class OfferComparisonController extends Controller
                 ]);
             }
             $pick = $request->input('prikaz') === '1'
-                ? $this->gridPick($request, $comparison, $sheetCatalog)
+                ? $this->gridPick($request, $comparison, $sheetFilterOptions)
                 : ['sheets' => [], 'bid_ids' => []];
             if ($pick['sheets'] === [] && $firstSheet) {
                 $pick['sheets'] = [[
@@ -2159,7 +2160,7 @@ class OfferComparisonController extends Controller
         abort_if($comparison->izlaznaPublished(), 403, 'Objavljena izlazna ponuda se ne menja.');
 
         $data = $request->validate([
-            'file_name' => 'required|string|max:255',
+            'file_name' => 'required|string|max:1000',
             'sheet_name' => 'required|string|max:191',
             'role' => 'nullable|in:materijal,opis,legenda,prilog,rekapitulacija',
         ]);
@@ -2168,7 +2169,11 @@ class OfferComparisonController extends Controller
         abort_unless($this->predmerSheetExists($comparison, $file, $sheet), 422, 'Sheet nije deo tenderske dokumentacije.');
 
         $role = trim((string) ($data['role'] ?? ''));
-        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $rawMeta = $comparison->getRawOriginal('meta');
+        $meta = is_array($rawMeta) ? $rawMeta : json_decode((string) $rawMeta, true);
+        if (! is_array($meta)) {
+            $meta = [];
+        }
         $roles = is_array($meta['sheet_roles'] ?? null) ? $meta['sheet_roles'] : [];
         $key = $file.'||'.$sheet;
         if ($role === '') {
@@ -2188,7 +2193,15 @@ class OfferComparisonController extends Controller
             'role' => $role,
         ]);
 
-        return back()->with('success', $role === ''
+        $redirect = back();
+        if (in_array($role, OfferComparison::SHEET_ROLES_OUTSIDE_GRID, true)) {
+            $redirect = redirect()->route('offer-comparison.show', [
+                'comparison' => $comparison,
+                'prikaz' => '1',
+            ]);
+        }
+
+        return $redirect->with('sheet_oznaka_saved', true)->with('success', $role === ''
             ? 'Oznaka sheeta je skinuta.'
             : 'Sheet je označen: '.$label.'.');
     }
@@ -10336,15 +10349,8 @@ class OfferComparisonController extends Controller
             $meta[$bucket] = $kept;
         }
 
-        if (isset($meta['sheet_roles']) && is_array($meta['sheet_roles'])) {
-            $roles = [];
-            foreach ($meta['sheet_roles'] as $key => $role) {
-                if ($keepGridKey((string) $key)) {
-                    $roles[$key] = $role;
-                }
-            }
-            $meta['sheet_roles'] = $roles;
-        }
+        // Oznake i komentari sheeta ostaju celi: panel tenderske dokumentacije
+        // lista sve sheetove, i kad je u gridu otvoren samo jedan.
 
         // Formula cache: keep only rows on the visible page (full refresh still in DB).
         if (isset($meta['excel_formula_value_cache']) && is_array($meta['excel_formula_value_cache'])) {
@@ -11275,8 +11281,16 @@ class OfferComparisonController extends Controller
         $groups = $comparison->meta['available_sheets_by_file']['predmer'] ?? null;
         if (! is_array($groups) || $groups === []) {
             $available = $comparison->meta['available_sheets']['predmer'] ?? [];
+            if (! is_array($available)) {
+                return false;
+            }
+            foreach ($available as $candidate) {
+                if (ExcelSheetCopy::sameSheet('', (string) $candidate, '', $sheet)) {
+                    return true;
+                }
+            }
 
-            return is_array($available) && in_array($sheet, $available, true);
+            return false;
         }
         foreach ($groups as $group) {
             $name = trim((string) ($group['file_name'] ?? ''));
@@ -11284,11 +11298,41 @@ class OfferComparisonController extends Controller
                 continue;
             }
             $sheets = is_array($group['sheets'] ?? null) ? $group['sheets'] : [];
+            foreach ($sheets as $candidate) {
+                if (ExcelSheetCopy::sameSheet($name, (string) $candidate, $file, $sheet)) {
+                    return true;
+                }
+            }
 
-            return in_array($sheet, $sheets, true);
+            return false;
+        }
+
+        $available = $comparison->meta['available_sheets']['predmer'] ?? [];
+        if (! is_array($available)) {
+            return false;
+        }
+        foreach ($available as $candidate) {
+            if (ExcelSheetCopy::sameSheet('', (string) $candidate, '', $sheet)) {
+                return true;
+            }
         }
 
         return false;
+    }
+
+    /**
+     * @param  array{file?: string, sheet?: string}  $row
+     */
+    private function sheetStaysInObradaGrid(OfferComparison $comparison, array $row): bool
+    {
+        if (($row['sheet'] ?? '') === '' && ($row['file'] ?? '') === '') {
+            return false;
+        }
+
+        return ! $comparison->sheetExcludedFromObradaGrid(
+            (string) ($row['file'] ?? ''),
+            (string) ($row['sheet'] ?? '')
+        );
     }
 
     /**
@@ -12089,6 +12133,18 @@ class OfferComparisonController extends Controller
     {
         $this->authorizeTechnicalOnlyComparison($request, $comparison);
         abort(403, 'Predmer je samo za pregled i kopiranje. Komentare ostavljate na dokumentima.');
+    }
+
+    private function teamMemberSeesOffers(Request $request, OfferComparison $comparison): bool
+    {
+        $user = $request->user();
+        if (! $user) {
+            return false;
+        }
+        $tender = $comparison->relationLoaded('tender') ? $comparison->tender : $comparison->tender()->first();
+
+        return $tender instanceof Tender
+            && TenderTeamAccess::userInTenderTeam($user, $tender);
     }
 
     private function authorizeTechnicalOnlyComparison(Request $request, OfferComparison $comparison): Tender
