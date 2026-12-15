@@ -16,6 +16,8 @@ Pre prvog upisa Excel/CSV predmera status je `awaiting_columns` i otvara se dija
 
 Sheetovi se prikazuju po dokumentu: harmonika (dokument se otvara i zatvara) i skrol liste sheetova. Lista dokumenata u tenderskoj dokumentaciji takođe skroluje.
 
+Oznaka sheeta **Rekapitulacija** nema kolone predmera ni predračuna i ne nagađa ih. Sheet ostaje u prikazu zbog Excel formula, koje se obrađuju u istom prolazu kao formule sheetova predmera, i kad ime sheeta ne sadrži reč rekapitulacija.
+
 ## Pečat modal (`#ocStampModal` / stamp save u `show-legacy.blade.php`)
 
 1. Posle uspešnog pečata prikaži poruku tipa „X cena je preimenovano / cene su preimenovane”.

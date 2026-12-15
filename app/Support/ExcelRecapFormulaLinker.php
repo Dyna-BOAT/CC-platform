@@ -47,6 +47,9 @@ class ExcelRecapFormulaLinker
     /** @var array<string, string> sheetKey => title, rekap sheetovi koje ovaj prolaz sme da računa */
     private array $formulaScopeSheets = [];
 
+    /** @var array<string, true> sheetKey sheetova označenih kao rekapitulacija */
+    private array $markedRecapSheetKeys = [];
+
     private string $writingSheet = '';
 
     private bool $gridMode = false;
@@ -66,6 +69,7 @@ class ExcelRecapFormulaLinker
         $this->visibleCellNumbers = [];
         $this->calcSheets = [];
         $this->formulaScopeSheets = [];
+        $this->rememberMarkedRecapSheets($comparison);
         $this->chosenPriceCache = null;
         $this->gridMode = $this->hasFormulaGrid($comparison);
         // Price picks live on predmer lines; a recap-only view still needs those overlays
@@ -1177,8 +1181,29 @@ class ExcelRecapFormulaLinker
         }
     }
 
+    private function rememberMarkedRecapSheets(OfferComparison $comparison): void
+    {
+        $this->markedRecapSheetKeys = [];
+        $roles = is_array($comparison->meta['sheet_roles'] ?? null) ? $comparison->meta['sheet_roles'] : [];
+        foreach ($roles as $key => $role) {
+            if ($role !== 'rekapitulacija') {
+                continue;
+            }
+            $parts = explode('||', (string) $key, 2);
+            $sheet = trim((string) ($parts[1] ?? ''));
+            if ($sheet === '') {
+                continue;
+            }
+            $this->markedRecapSheetKeys[$this->sheetKey($sheet)] = true;
+        }
+    }
+
     private function isRecapSheetTitle(string $title): bool
     {
+        if (isset($this->markedRecapSheetKeys[$this->sheetKey($title)])) {
+            return true;
+        }
+
         return preg_match('/rekapitulac/iu', $this->sheetTitle($title)) === 1;
     }
 

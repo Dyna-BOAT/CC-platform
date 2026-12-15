@@ -1113,7 +1113,7 @@ class OfferComparisonController extends Controller
             'sheets.*.kolicina' => 'nullable|integer|min:0|max:80',
             'sheets.*.cena' => 'nullable|integer|min:0|max:80',
             'sheets.*.ukupno' => 'nullable|integer|min:0|max:80',
-            'sheets.*.oznaka' => 'nullable|in:opis,prilog',
+            'sheets.*.oznaka' => 'nullable|in:opis,prilog,rekapitulacija',
             'files' => 'nullable|array|max:40',
             'files.*.name' => 'nullable|string|max:500',
             'files.*.oznaka' => 'nullable|in:opis,prilog',
@@ -1122,6 +1122,7 @@ class OfferComparisonController extends Controller
         $roles = ['opis', 'sifra', 'redni_broj', 'jm', 'kolicina', 'cena', 'ukupno'];
         $map = [];
         $outsideGrid = [];
+        $recapSheets = [];
         $fileRolesIn = [];
         foreach ($data['files'] ?? [] as $fileRow) {
             if (! is_array($fileRow)) {
@@ -1152,6 +1153,21 @@ class OfferComparisonController extends Controller
                 continue;
             }
             $oznaka = trim((string) ($row['oznaka'] ?? ''));
+            if ($oznaka === 'rekapitulacija') {
+                $recapSheets[$key] = true;
+                $map[$key] = [
+                    'opis' => null,
+                    'sifra' => null,
+                    'redni_broj' => null,
+                    'jm' => null,
+                    'kolicina' => null,
+                    'cena' => null,
+                    'ukupno' => null,
+                ];
+                unset($valueColumns[$key]);
+
+                continue;
+            }
             if (in_array($oznaka, ['opis', 'prilog'], true)) {
                 $outsideGrid[$key] = $oznaka;
                 unset($valueColumns[$key]);
@@ -1216,6 +1232,13 @@ class OfferComparisonController extends Controller
                 continue;
             }
             $sheetRoles[$key] = $oznaka;
+        }
+        foreach (array_keys($recapSheets) as $key) {
+            [$fileName] = array_pad(explode('||', (string) $key, 2), 2, '');
+            if (($fileRolesIn[trim((string) $fileName)] ?? '') !== '') {
+                continue;
+            }
+            $sheetRoles[$key] = 'rekapitulacija';
         }
         $meta['sheet_roles'] = $sheetRoles;
         $meta['predmer_column_map'] = $map;

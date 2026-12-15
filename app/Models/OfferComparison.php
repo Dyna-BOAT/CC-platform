@@ -163,7 +163,7 @@ class OfferComparison extends Model
         'opis' => 'OPIS',
         'legenda' => 'LEGENDA',
         'prilog' => 'Prilog',
-        'rekapitulacija' => 'Rekapitulacija',
+        'rekapitulacija' => 'Rekapitulacija — formule kao predmer',
     ];
 
     /** @var list<string> */

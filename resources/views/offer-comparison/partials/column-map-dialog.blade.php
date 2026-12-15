@@ -12,7 +12,7 @@
 @endphp
 <div class="alert alert-warning">
     <div class="fw-semibold mb-1">Izaberi kolone pre upisa</div>
-    <p class="mb-0 small">Predmer još nije upisan. Označi koja je kolona opis, JM, količina, cena i ukupno. Prazno polje se ne upisuje i ne nagađa se po susednoj koloni. <strong>OPIS</strong> i <strong>PRILOG</strong> biraš ili za ceo dokument, ili za jedan sheet. Dok važi oznaka dokumenta, sheet se ne bira posebno. Takav dokument ili sheet ne ide u grid sa kolonama predmera ni predračuna.</p>
+    <p class="mb-0 small">Predmer još nije upisan. Označi koja je kolona opis, JM, količina, cena i ukupno. Prazno polje se ne upisuje i ne nagađa se po susednoj koloni. <strong>OPIS</strong> i <strong>PRILOG</strong> biraš ili za ceo dokument, ili za jedan sheet i ne idu u grid. <strong>Rekapitulacija</strong> takođe nema te kolone: sheet ostaje zbog Excel formula, koje se obrađuju kao formule predmera.</p>
 </div>
 <div class="modal fade" id="ocColumnMapModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-labelledby="ocColumnMapTitle" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
@@ -67,6 +67,7 @@
                                 Ovaj sheet
                                 <select name="sheets[{{ $sheetIndex }}][oznaka]" class="form-select form-select-sm mt-1 js-oc-sheet-oznaka" style="width:auto;">
                                     <option value="">Predmer / predračun</option>
+                                    <option value="rekapitulacija">Rekapitulacija — formule kao predmer</option>
                                     <option value="opis">OPIS — samo ovaj sheet</option>
                                     <option value="prilog">PRILOG — samo ovaj sheet</option>
                                 </select>
@@ -109,7 +110,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function sheetSync(select) {
         var box = select.closest('.js-oc-sheet-block');
         var fields = box ? box.querySelector('.js-oc-column-fields') : null;
-        var hide = select.disabled || select.value === 'opis' || select.value === 'prilog';
+        var hide = select.disabled || select.value === 'opis' || select.value === 'prilog' || select.value === 'rekapitulacija';
         if (fields) fields.hidden = hide;
     }
     document.querySelectorAll('.js-oc-file-oznaka').forEach(function (fileSelect) {

@@ -2283,7 +2283,7 @@
                                                 <input type="hidden" name="file_name" value="{{ $fileOpt }}">
                                                 <input type="hidden" name="sheet_name" value="{{ $sheet }}">
                                                 <label class="small text-muted mb-0">Ovaj sheet</label>
-                                                <select name="role" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                                                <select name="role" class="form-select form-select-sm" style="width:auto;" title="Rekapitulacija: Excel formule tog sheeta obrađuju se kao formule sheetova predmera." onchange="this.form.submit()">
                                                     <option value="">Predmer / predračun</option>
                                                     @foreach(\App\Models\OfferComparison::SHEET_ROLES as $roleKey => $roleLabel)
                                                         <option value="{{ $roleKey }}" @selected($sheetRole === $roleKey)>{{ $roleLabel }}</option>
