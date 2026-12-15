@@ -1228,6 +1228,8 @@ Route::middleware(['auth', \App\Http\Middleware\BlockTenderCommercialAccess::cla
         ->name('offer-comparison.status');
     Route::post('/poredjenje-ponuda/{comparison}/ponovo-obradi', [\App\Http\Controllers\OfferComparisonController::class, 'retryProcessing'])
         ->name('offer-comparison.retry');
+    Route::post('/poredjenje-ponuda/{comparison}/kolone', [\App\Http\Controllers\OfferComparisonController::class, 'confirmColumns'])
+        ->name('offer-comparison.confirm-columns');
     Route::get('/poredjenje-ponuda/{comparison}/partneri', [\App\Http\Controllers\OfferComparisonController::class, 'partnersJson'])
         ->name('offer-comparison.partners');
     Route::get('/poredjenje-ponuda/{comparison}/log', [\App\Http\Controllers\OfferComparisonController::class, 'activities'])

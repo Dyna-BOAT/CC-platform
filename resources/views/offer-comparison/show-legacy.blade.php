@@ -797,7 +797,7 @@
         <div>
             <h2 class="fw-bold mb-1">{{ $comparison->title ?: ('Poređenje #'.$comparison->id) }}</h2>
             <p class="text-muted small mb-0">
-                Status: <span class="badge text-bg-{{ $comparison->status === 'ready' ? 'success' : ($comparison->status === 'failed' ? 'danger' : 'warning') }}">{{ $comparison->status }}</span>
+                Status: <span class="badge text-bg-{{ $comparison->status === 'ready' ? 'success' : ($comparison->status === 'failed' ? 'danger' : 'warning') }}">{{ $comparison->status === 'awaiting_columns' ? 'izbor kolona' : $comparison->status }}</span>
                 @if($comparison->tender) · Tender: {{ $comparison->tender->name }}@endif
                 @if($comparison->project) · Projekat: {{ $comparison->project->name }}@endif
                 · {{ optional($comparison->created_at)->format('d.m.Y H:i') }}
@@ -2576,6 +2576,8 @@
             setTimeout(poll, 1500);
         })();
         </script>
+    @elseif($comparison->status === 'awaiting_columns')
+        @include('offer-comparison.partials.column-map-dialog')
     @elseif($comparison->status === 'failed')
         <div class="alert alert-danger">
             <div class="fw-semibold mb-1">Obrada nije uspela</div>

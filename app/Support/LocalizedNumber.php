@@ -97,6 +97,44 @@ final class LocalizedNumber
         return self::finiteOrNull($n);
     }
 
+    /**
+     * DECIMAL(precision, scale) literal, or null when the value does not fit.
+     *
+     * PHP's default float cast (precision 14) turns a number just under 1e14
+     * into "1.0E+14". MySQL then raises 1264 (out of range) for DECIMAL(18,4).
+     * A fixed-point string stays inside the column when the value actually fits.
+     */
+    public static function toDecimal(mixed $value, int $precision = 18, int $scale = 4): ?string
+    {
+        if (is_array($value) || is_object($value) || is_bool($value)) {
+            return null;
+        }
+
+        $n = self::parse($value);
+        if ($n === null) {
+            return null;
+        }
+
+        $scale = max(0, min(8, $scale));
+        $formatted = sprintf('%.'.$scale.'F', $n);
+        if (! preg_match('/^-?\d+(\.\d+)?$/', $formatted)) {
+            return null;
+        }
+
+        $negative = str_starts_with($formatted, '-');
+        $body = $negative ? substr($formatted, 1) : $formatted;
+        $intPart = explode('.', $body, 2)[0];
+        $intDigits = strlen(ltrim($intPart, '0'));
+        if ($intDigits === 0) {
+            $intDigits = 1;
+        }
+        if ($intDigits > max(1, $precision - $scale)) {
+            return null;
+        }
+
+        return ($negative ? '-' : '').$body;
+    }
+
     private static function finiteOrNull(float $n): ?float
     {
         return (! is_finite($n) || abs($n) >= 1e14) ? null : $n;

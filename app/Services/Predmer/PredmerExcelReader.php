@@ -27,10 +27,13 @@ class PredmerExcelReader
      * @param  (callable(string): void)|null  $onProgress
      * @return list<array{sheet: string, row_number: int, cells: array<string, mixed>}>
      */
-    public function readFile(string $path, ?array $onlySheets = null, array $originalGridSheets = [], ?callable $onProgress = null): array
+    /**
+     * @param  array<string, array<string, int|null>>  $columnOverrides  sheet title => role => index
+     */
+    public function readFile(string $path, ?array $onlySheets = null, array $originalGridSheets = [], ?callable $onProgress = null, array $columnOverrides = []): array
     {
         if (str_ends_with(strtolower($path), '.csv')) {
-            return $this->readCsv($path);
+            return $this->readCsv($path, $columnOverrides);
         }
         $out = [];
         $onProgress && $onProgress('Čitam mape formula iz Excela…');
@@ -122,7 +125,7 @@ class PredmerExcelReader
                 continue;
             }
             $headerRow = $rows[$hi] ?? [];
-            $columnMap = $this->buildColumnMap($headerRow);
+            $columnMap = $this->columnMapForSheet($headerRow, $columnOverrides[trim($title)] ?? null);
             $headers = $this->headers($headerRow);
             $gridHeaders = $this->gridHeaders($headerRow);
             $imagesByRow = $this->imagesByRow($sheet);
@@ -411,7 +414,10 @@ class PredmerExcelReader
         return false;
     }
 
-    private function readCsv(string $path): array
+    /**
+     * @param  array<string, array<string, int|null>>  $columnOverrides
+     */
+    private function readCsv(string $path, array $columnOverrides = []): array
     {
         $rows = [];
         if (($h = fopen($path, 'r')) === false) {
@@ -423,7 +429,7 @@ class PredmerExcelReader
         fclose($h);
         $hi = $this->headerIndex($rows) ?? 0;
         $headerRow = $rows[$hi] ?? [];
-        $columnMap = $this->buildColumnMap($headerRow);
+        $columnMap = $this->columnMapForSheet($headerRow, $columnOverrides['CSV'] ?? null);
         $headers = $this->headers($headerRow);
         $gridHeaders = $this->gridHeaders($headerRow);
         $gridCount = count($gridHeaders);
@@ -570,31 +576,130 @@ class PredmerExcelReader
             $map['poz'] = $map['redni_broj'] + 1;
         }
 
-        if ($map['opis'] !== null) {
-            $base = $map['opis'];
-            if ($map['jm'] === null) {
-                $map['jm'] = $base + 1;
+        return $map;
+    }
+
+    /**
+     * Zaglavlja sheeta za dijalog izbora kolona. Predlog je samo po nazivu, bez pogađanja pored opisa.
+     *
+     * @param  list<string>|null  $onlySheets
+     * @return list<array{sheet: string, headers: list<array{index: int, label: string}>, suggested: array<string, int|null>}>
+     */
+    public function previewColumnSheets(string $path, ?array $onlySheets = null): array
+    {
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION) ?: '');
+        if ($ext === 'pdf' || ! is_file($path)) {
+            return [];
+        }
+        if ($ext === 'csv') {
+            $rows = $this->csvHead($path, 40);
+
+            return [$this->previewFromRows('CSV', $rows)];
+        }
+
+        $reader = IOFactory::createReaderForFile($path);
+        if (method_exists($reader, 'setReadDataOnly')) {
+            $reader->setReadDataOnly(true);
+        }
+        if (method_exists($reader, 'setReadEmptyCells')) {
+            $reader->setReadEmptyCells(false);
+        }
+        if (method_exists($reader, 'setReadFilter')) {
+            $reader->setReadFilter(new class implements \PhpOffice\PhpSpreadsheet\Reader\IReadFilter
+            {
+                public function readCell($columnAddress, $row, $worksheetName = ''): bool
+                {
+                    if ((int) $row < 1 || (int) $row > 40) {
+                        return false;
+                    }
+
+                    return Coordinate::columnIndexFromString((string) $columnAddress) <= 40;
+                }
+            });
+        }
+        $spreadsheet = $reader->load($path);
+        $out = [];
+        try {
+            foreach ($spreadsheet->getAllSheets() as $sheet) {
+                $title = (string) $sheet->getTitle();
+                if ($onlySheets !== null && ! $this->sheetMatches($title, $onlySheets)) {
+                    continue;
+                }
+                $rows = $sheet->toArray(null, false, false, false);
+                $out[] = $this->previewFromRows($title, $rows);
             }
-            if ($map['kolicina'] === null) {
-                $map['kolicina'] = $base + 2;
+        } finally {
+            $spreadsheet->disconnectWorksheets();
+            unset($spreadsheet);
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  list<list<mixed>>  $rows
+     * @return array{sheet: string, headers: list<array{index: int, label: string}>, suggested: array<string, int|null>}
+     */
+    private function previewFromRows(string $sheet, array $rows): array
+    {
+        $hi = $this->headerIndex($rows);
+        $headerRow = is_array($rows[$hi ?? 0] ?? null) ? $rows[$hi ?? 0] : [];
+        $labels = $this->gridHeaders($headerRow);
+        $headers = [];
+        foreach ($labels as $index => $label) {
+            $headers[] = ['index' => (int) $index, 'label' => (string) $label];
+        }
+
+        return [
+            'sheet' => $sheet,
+            'headers' => $headers,
+            'suggested' => $this->buildColumnMap($headerRow),
+        ];
+    }
+
+    /**
+     * @return list<list<mixed>>
+     */
+    private function csvHead(string $path, int $limit): array
+    {
+        $rows = [];
+        if (($handle = fopen($path, 'r')) === false) {
+            return [];
+        }
+        while (count($rows) < $limit && ($data = fgetcsv($handle, 0, ';')) !== false) {
+            $rows[] = $data;
+        }
+        fclose($handle);
+
+        return $rows;
+    }
+
+    /**
+     * @param  list<mixed>  $headerRow
+     * @param  array<string, int|null>|null  $override
+     * @return array{redni_broj: ?int, poz: ?int, sifra: ?int, opis: ?int, jm: ?int, kolicina: ?int, cena: ?int, ukupno: ?int}
+     */
+    private function columnMapForSheet(array $headerRow, ?array $override): array
+    {
+        if ($override === null) {
+            return $this->buildColumnMap($headerRow);
+        }
+
+        $map = [
+            'redni_broj' => null,
+            'poz' => null,
+            'sifra' => null,
+            'opis' => null,
+            'jm' => null,
+            'kolicina' => null,
+            'cena' => null,
+            'ukupno' => null,
+        ];
+        foreach (array_keys($map) as $role) {
+            if (! array_key_exists($role, $override) || $override[$role] === null || $override[$role] === '') {
+                continue;
             }
-            if ($map['cena'] === null) {
-                $map['cena'] = $base + 3;
-            }
-            if ($map['ukupno'] === null) {
-                $map['ukupno'] = $base + 4;
-            }
-        } elseif ($map['poz'] !== null || $map['sifra'] !== null || $map['redni_broj'] !== null) {
-            $base = $map['poz'] ?? $map['sifra'] ?? $map['redni_broj'];
-            if ($map['opis'] === null) {
-                $map['opis'] = $base + 1;
-            }
-            if ($map['jm'] === null) {
-                $map['jm'] = $base + 2;
-            }
-            if ($map['kolicina'] === null) {
-                $map['kolicina'] = $base + 3;
-            }
+            $map[$role] = (int) $override[$role];
         }
 
         return $map;

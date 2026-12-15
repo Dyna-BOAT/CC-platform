@@ -97,6 +97,7 @@
                             </button>
                             <ul class="dropdown-menu shadow">
                                 <li><a class="dropdown-item" href="{{ route('projects.communication-plan', $project->id) }}"><i class="bi bi-people"></i> Matrica komunikacije</a></li>
+                                <li><a class="dropdown-item" href="{{ route('projects.communication.mail', $project->id) }}#liste-poslato"><i class="bi bi-chat-dots"></i> Mail komunikacija</a></li>
                                 @if(\App\Support\ProjectFotodokumentacijaAccess::canView($u, $project))
                                     <li><a class="dropdown-item" href="{{ route('projects.fotodokumentacija', $project) }}"><i class="bi bi-images"></i> Fotodokumentacija</a></li>
                                 @endif

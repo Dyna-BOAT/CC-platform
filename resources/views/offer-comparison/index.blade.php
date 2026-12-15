@@ -439,7 +439,7 @@
                                         default => 'secondary',
                                     };
                                 @endphp
-                                <span class="badge text-bg-{{ $badge }}">{{ $c->status }}</span>
+                                <span class="badge text-bg-{{ $badge }}">{{ $c->status === 'awaiting_columns' ? 'izbor kolona' : $c->status }}</span>
                             </td>
                             <td>
                                 @php

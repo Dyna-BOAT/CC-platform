@@ -114,6 +114,21 @@ class PredmerPozSifraSplitTest extends TestCase
         $this->assertNull($map['sifra']);
     }
 
+    public function test_excel_reader_does_not_guess_amount_columns_beside_opis(): void
+    {
+        $reader = new PredmerExcelReader;
+        $build = new ReflectionMethod($reader, 'buildColumnMap');
+        $build->setAccessible(true);
+
+        $map = $build->invoke($reader, ['Opis', 'Napomena', 'A', 'B', 'C']);
+
+        $this->assertSame(0, $map['opis']);
+        $this->assertNull($map['jm']);
+        $this->assertNull($map['kolicina']);
+        $this->assertNull($map['cena']);
+        $this->assertNull($map['ukupno']);
+    }
+
     public function test_excel_reader_keeps_cena_per_jm_as_price_and_recognizes_positions(): void
     {
         $reader = new PredmerExcelReader;

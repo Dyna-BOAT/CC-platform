@@ -1037,6 +1037,85 @@ class OfferComparisonController extends Controller
     }
 
     /**
+     * Korisnik je u dijalogu izabrao kolone. Tek tada kreće upis predmera.
+     */
+    public function confirmColumns(Request $request, OfferComparison $comparison)
+    {
+        $this->ensureTables();
+        abort_unless(auth()->check(), 403);
+        abort_unless((string) $comparison->status === 'awaiting_columns', 422, 'Izbor kolona nije otvoren.');
+
+        $data = $request->validate([
+            'sheets' => 'required|array|min:1|max:80',
+            'sheets.*.key' => 'required|string|max:500',
+            'sheets.*.opis' => 'nullable|integer|min:0|max:80',
+            'sheets.*.sifra' => 'nullable|integer|min:0|max:80',
+            'sheets.*.redni_broj' => 'nullable|integer|min:0|max:80',
+            'sheets.*.jm' => 'nullable|integer|min:0|max:80',
+            'sheets.*.kolicina' => 'nullable|integer|min:0|max:80',
+            'sheets.*.cena' => 'nullable|integer|min:0|max:80',
+            'sheets.*.ukupno' => 'nullable|integer|min:0|max:80',
+        ]);
+
+        $roles = ['opis', 'sifra', 'redni_broj', 'jm', 'kolicina', 'cena', 'ukupno'];
+        $map = [];
+        $valueColumns = is_array($comparison->meta['value_columns'] ?? null) ? $comparison->meta['value_columns'] : [];
+        foreach ($data['sheets'] as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $key = (string) ($row['key'] ?? '');
+            if ($key === '') {
+                continue;
+            }
+            $entry = [];
+            $explicit = [];
+            foreach ($roles as $role) {
+                $raw = $row[$role] ?? null;
+                if ($raw === null || $raw === '') {
+                    $entry[$role] = null;
+                    continue;
+                }
+                $entry[$role] = (int) $raw;
+                $explicit[] = $role;
+            }
+            $map[$key] = $entry;
+            $valueColumns[$key] = array_replace(
+                is_array($valueColumns[$key] ?? null) ? $valueColumns[$key] : [],
+                $entry,
+                [
+                    'explicit' => $explicit,
+                    'cena_indexes' => $entry['cena'] !== null ? [(int) $entry['cena']] : [],
+                ]
+            );
+        }
+        if ($map === []) {
+            return back()->with('error', 'Nema sheeta za mapiranje kolona.');
+        }
+
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $meta['predmer_column_map'] = $map;
+        $meta['columns_confirmed'] = true;
+        $meta['value_columns'] = $valueColumns;
+        $meta['processing_queued_at'] = now()->toIso8601String();
+        $paths = is_array($meta['run_local_paths'] ?? null) ? $this->existingRunPathsOnly($meta['run_local_paths']) : [];
+        $meta['run_local_paths'] = $paths;
+        $comparison->update([
+            'status' => 'processing',
+            'error_message' => null,
+            'meta' => $meta,
+        ]);
+
+        $started = $this->dispatchOfferComparisonRun($comparison, $paths);
+
+        return redirect()
+            ->route('offer-comparison.show', $comparison)
+            ->with('success', $started
+                ? 'Kolone su sačuvane. Predmer se učitava.'
+                : 'Kolone su sačuvane, ali pozadinski proces nije startovao — klikni „Pokreni obradu ponovo”.');
+    }
+
+    /**
      * Pokreni obradu van HTTP: preferira CLI nohup (preživljava php-fpm), pa afterResponse.
      *
      * @param  array<string, mixed>  $paths

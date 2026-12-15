@@ -12,6 +12,7 @@ use App\Models\Project;
 use App\Services\Predmer\PredmerExcelReader;
 use App\Services\Predmer\PredmerRowNormalizer;
 use App\Services\Tender\TenderDokumentacijaPositionComparer;
+use App\Support\LocalizedNumber;
 use App\Support\PredmerPositionKey;
 use App\Support\PredmerSifra;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -31,6 +32,9 @@ class OfferComparisonRunner
 
     /** @var array{label: string, by_sheet: array<string, int>} */
     private array $opisColumnChoice = ['label' => '', 'by_sheet' => []];
+
+    /** @var array<string, array<string, array<string, int|null>>> file label => sheet => role => index */
+    private array $predmerColumnOverrides = [];
 
     /** @var array<string, bool>|null */
     private ?array $lineColumnFlags = null;
@@ -159,6 +163,21 @@ class OfferComparisonRunner
                     }
                 }
             }
+            if ($this->pauseUntilColumnsConfirmed(
+                $comparison,
+                $predmerPath,
+                $file1Label,
+                is_array($predmerSheets) ? $predmerSheets : null,
+                $predmerExtraPaths,
+                $predmerDocs,
+                $predmerFileNames,
+                $extraDownloadedNames,
+                $preserveSelections
+            )) {
+                return;
+            }
+            $this->predmerColumnOverrides = $this->columnOverridesFromComparison($comparison);
+
             // Jedan dokument po jedan: parse → blob → free RAM pre sledećeg Excela.
             $blobStore = app(OfferComparisonSheetBlobStore::class);
             $incrementalBlobs = $blobStore->tableReady();
@@ -905,7 +924,13 @@ class OfferComparisonRunner
         array $originalGridSheets = [],
         ?callable $onProgress = null
     ): array {
-        $rawRows = $this->reader->readFile($path, $onlySheets, $originalGridSheets, $onProgress);
+        $rawRows = $this->reader->readFile(
+            $path,
+            $onlySheets,
+            $originalGridSheets,
+            $onProgress,
+            $this->predmerColumnOverrides[$sourceFile ?? ''] ?? []
+        );
         $out = [];
         $pendingRecap = null;
         $pendingSheetGrid = null;
@@ -1003,7 +1028,19 @@ class OfferComparisonRunner
                 $ukupno = null;
             }
             if ($ukupno === null && $kolicina !== null && $cena !== null) {
-                $ukupno = round($kolicina * $cena, 4);
+                $product = $kolicina * $cena;
+                if (! is_finite($product) || LocalizedNumber::toDecimal($product) === null) {
+                    Log::warning('Offer comparison skipped predmer total outside DECIMAL(18,4)', [
+                        'source_file' => $sourceFile,
+                        'sheet' => $sheetName,
+                        'row' => $rowNo,
+                        'kolicina' => $kolicina,
+                        'cena' => $cena,
+                    ]);
+                    $ukupno = null;
+                } else {
+                    $ukupno = round($product, 4);
+                }
             }
 
             $out[] = [
@@ -1488,15 +1525,7 @@ class OfferComparisonRunner
                             $value = null;
                         }
                     } elseif ($key === 'kolicina' || $key === 'cena' || $key === 'ukupno') {
-                        if (is_array($value)) {
-                            $value = null;
-                        } elseif ($value !== null && is_numeric($value)) {
-                            $value = (float) $value;
-                        } elseif ($value !== null && $value !== '') {
-                            $value = null;
-                        } else {
-                            $value = null;
-                        }
+                        $value = $this->decimalColumn($value, $key);
                     } elseif ($key === 'isporuka') {
                         if (is_array($value)) {
                             $value = null;
@@ -1665,9 +1694,9 @@ class OfferComparisonRunner
             'redni_broj' => $this->clipText(isset($item['redni_broj']) ? (string) $item['redni_broj'] : null, 64),
             'opis' => $opis,
             'jm' => $jm,
-            'predmer_kolicina' => $inPredmer ? ($item['kolicina'] ?? null) : null,
-            'predmer_cena' => $inPredmer ? ($item['cena'] ?? null) : null,
-            'predmer_ukupno' => $inPredmer ? ($item['ukupno'] ?? null) : null,
+            'predmer_kolicina' => $inPredmer ? $this->decimalColumn($item['kolicina'] ?? null, 'predmer_kolicina') : null,
+            'predmer_cena' => $inPredmer ? $this->decimalColumn($item['cena'] ?? null, 'predmer_cena') : null,
+            'predmer_ukupno' => $inPredmer ? $this->decimalColumn($item['ukupno'] ?? null, 'predmer_ukupno') : null,
             'in_predmer' => $inPredmer,
             'sort_order' => $sort,
         ];
@@ -1789,6 +1818,27 @@ class OfferComparisonRunner
                     'height' => max(1, (int) ($image['height'] ?? 1)),
                 ];
             }
+        }
+
+        return $stored;
+    }
+
+    /**
+     * Bind a DECIMAL(18,4) literal. Out-of-range amounts become null so one
+     * Excel cell cannot abort the whole insert (MySQL 1264).
+     */
+    private function decimalColumn(mixed $value, string $column): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        $stored = LocalizedNumber::toDecimal($value);
+        if ($stored === null && is_numeric($value)) {
+            Log::warning('Offer comparison skipped amount outside DECIMAL(18,4)', [
+                'column' => $column,
+                'value' => (string) $value,
+            ]);
         }
 
         return $stored;
@@ -2706,6 +2756,96 @@ class OfferComparisonRunner
             $bySheet[(string) $key] = (int) $choice['opis'];
         }
         $this->opisColumnChoice = ['label' => $label, 'by_sheet' => $bySheet];
+    }
+
+    /**
+     * Excel/CSV predmer se ne upisuje dok korisnik u dijalogu ne izabere kolone.
+     *
+     * @param  list<string>|null  $onlySheets
+     * @param  list<string>  $extraPaths
+     * @param  list<array<string, mixed>>  $predmerDocs
+     * @param  list<string>  $predmerFileNames
+     * @param  list<string>  $extraDownloadedNames
+     */
+    private function pauseUntilColumnsConfirmed(
+        OfferComparison $comparison,
+        string $predmerPath,
+        string $file1Label,
+        ?array $onlySheets,
+        array $extraPaths,
+        array $predmerDocs,
+        array $predmerFileNames,
+        array $extraDownloadedNames,
+        bool $preserveSelections
+    ): bool {
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        if ($preserveSelections || ! empty($meta['columns_confirmed'])) {
+            return false;
+        }
+
+        $preview = [];
+        foreach ($this->reader->previewColumnSheets($predmerPath, $onlySheets) as $sheet) {
+            $preview[] = ['file' => $file1Label] + $sheet;
+        }
+        foreach ($extraPaths as $index => $extraPath) {
+            if (! is_string($extraPath) || $extraPath === '') {
+                continue;
+            }
+            $fileIndex = $index + 2;
+            $label = (string) (
+                $predmerDocs[$index + 1]['name']
+                ?? $predmerFileNames[$index + 1]
+                ?? ($extraDownloadedNames[$index] ?? null)
+                ?? ('Fajl '.$fileIndex)
+            );
+            foreach ($this->reader->previewColumnSheets($extraPath, null) as $sheet) {
+                $preview[] = ['file' => $label] + $sheet;
+            }
+        }
+        if ($preview === []) {
+            return false;
+        }
+
+        $meta['column_preview'] = $preview;
+        $meta['columns_confirmed'] = false;
+        $comparison->update([
+            'status' => 'awaiting_columns',
+            'error_message' => null,
+            'meta' => $meta,
+        ]);
+        $this->reportProgress($comparison, [
+            'done' => 0,
+            'total' => 1,
+            'phase' => 'columns',
+            'current' => null,
+            'message' => 'Izaberi kolone predmera pre upisa.',
+        ]);
+
+        return true;
+    }
+
+    /**
+     * @return array<string, array<string, array<string, int|null>>>
+     */
+    private function columnOverridesFromComparison(OfferComparison $comparison): array
+    {
+        $raw = $comparison->meta['predmer_column_map'] ?? null;
+        if (! is_array($raw)) {
+            return [];
+        }
+        $byFile = [];
+        foreach ($raw as $key => $columns) {
+            if (! is_array($columns)) {
+                continue;
+            }
+            [$file, $sheet] = \App\Models\OfferComparisonSheetBlob::unpackKey((string) $key);
+            if ($sheet === '') {
+                continue;
+            }
+            $byFile[$file][$sheet] = $columns;
+        }
+
+        return $byFile;
     }
 
     /**

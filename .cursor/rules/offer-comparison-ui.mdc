@@ -8,6 +8,10 @@ alwaysApply: false
 
 Pri izmeni grida / pečata / exporta / liste dokumenata **zadrži** ova pravila. Ako menjaš flow, ažuriraj i ovo pravilo.
 
+## Izbor kolona pre upisa
+
+Pre prvog upisa Excel/CSV predmera status je `awaiting_columns` i otvara se dijalog `#ocColumnMapModal`. JM, količina, cena i ukupno se ne pogađaju po položaju pored opisa. Predlog u listi je samo ako zaglavlje po imenu liči na tu kolonu. Prazan izbor znači da se ta kolona ne upisuje. Potvrda čuva `meta.predmer_column_map` i `columns_confirmed`, pa tek onda kreće obrada.
+
 ## Pečat modal (`#ocStampModal` / stamp save u `show-legacy.blade.php`)
 
 1. Posle uspešnog pečata prikaži poruku tipa „X cena je preimenovano / cene su preimenovane”.
