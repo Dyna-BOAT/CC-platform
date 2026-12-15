@@ -49,8 +49,10 @@ class OfferComparisonSheetRoleTest extends TestCase
         $this->assertSame('prilog', $comparison->fileGridRole('prilog-1.pdf'));
         $this->assertNull($comparison->fileGridRole('troskovnik.xlsx'));
         $this->assertTrue($comparison->excludedFromPredmerGrid('opis-radova.xlsx', 'Bilo koji'));
+        $this->assertTrue($comparison->sheetExcludedFromObrada('opis-radova.xlsx', 'Bilo koji'));
         $this->assertTrue($comparison->excludedFromPredmerGrid('prilog-1.pdf', 'Prilog'));
         $this->assertTrue($comparison->excludedFromPredmerGrid('troskovnik.xlsx', 'Tekst'));
         $this->assertFalse($comparison->excludedFromPredmerGrid('troskovnik.xlsx', 'Troškovnik'));
+        $this->assertFalse($comparison->sheetExcludedFromObrada('troskovnik.xlsx', 'Troškovnik'));
     }
 }

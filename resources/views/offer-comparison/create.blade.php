@@ -82,7 +82,7 @@
                             Dokumenti iz tenderske dokumentacije
                             ({{ count($tenderPredmerFiles) }} Excel). Označi samo one koje želiš u poređenje —
                             manje fajlova = brže učitavanje pri velikom broju pozicija.
-                            <strong>OPIS</strong> i <strong>PRILOG</strong> ne ulaze u grid sa kolonama predmera ni predračuna.
+                            Oznaka pored fajla važi za <strong>ceo dokument</strong>. Pojedinačni sheet biraš kasnije, u dijalogu kolona. OPIS i PRILOG ne ulaze u grid predmera ni predračuna.
                         </p>
                         <div class="d-flex flex-wrap gap-2 mb-2">
                             <button type="button" class="btn btn-outline-secondary btn-sm" id="oc-predmer-select-all">Izaberi sve</button>
@@ -104,9 +104,9 @@
                                         </label>
                                     </div>
                                     <select name="predmer_file_roles[{{ $doc['file_id'] }}]" class="form-select form-select-sm" style="width:auto;" title="OPIS i PRILOG ne idu u grid predmera ni predračuna">
-                                        <option value="" @selected($oldFileRole === '')>Predmer / predračun</option>
-                                        <option value="opis" @selected($oldFileRole === 'opis')>OPIS — ne ide u grid</option>
-                                        <option value="prilog" @selected($oldFileRole === 'prilog')>PRILOG — ne ide u grid</option>
+                                        <option value="" @selected($oldFileRole === '')>Po sheetu</option>
+                                        <option value="opis" @selected($oldFileRole === 'opis')>OPIS — ceo dokument</option>
+                                        <option value="prilog" @selected($oldFileRole === 'prilog')>PRILOG — ceo dokument</option>
                                     </select>
                                 </div>
                             @endforeach
@@ -499,9 +499,9 @@
             hidden.name = 'predmer_upload_role_names[]';
             hidden.value = file.name;
             [
-                ['', 'Predmer / predračun'],
-                ['opis', 'OPIS — ne ide u grid'],
-                ['prilog', 'PRILOG — ne ide u grid']
+                ['', 'Po sheetu'],
+                ['opis', 'OPIS — ceo dokument'],
+                ['prilog', 'PRILOG — ceo dokument']
             ].forEach(function (pair) {
                 const opt = document.createElement('option');
                 opt.value = pair[0];

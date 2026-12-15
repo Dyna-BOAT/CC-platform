@@ -1249,6 +1249,8 @@ Route::middleware(['auth', \App\Http\Middleware\BlockTenderCommercialAccess::cla
         ->name('offer-comparison.sheet-comment');
     Route::post('/poredjenje-ponuda/{comparison}/sheet-samo-materijal', [\App\Http\Controllers\OfferComparisonController::class, 'toggleSheetMaterialOnly'])
         ->name('offer-comparison.sheet-material-only');
+    Route::post('/poredjenje-ponuda/{comparison}/dokument-oznaka', [\App\Http\Controllers\OfferComparisonController::class, 'toggleFileGridRole'])
+        ->name('offer-comparison.file-grid-role');
     Route::post('/poredjenje-ponuda/{comparison}/celija-izmena', [\App\Http\Controllers\OfferComparisonController::class, 'storeCellNote'])
         ->name('offer-comparison.cell-note');
     Route::post('/poredjenje-ponuda/{comparison}/celija-vrsta-cene', [\App\Http\Controllers\OfferComparisonController::class, 'storeBidCellType'])

@@ -12,7 +12,7 @@
 @endphp
 <div class="alert alert-warning">
     <div class="fw-semibold mb-1">Izaberi kolone pre upisa</div>
-    <p class="mb-0 small">Predmer još nije upisan. Označi koja je kolona opis, JM, količina, cena i ukupno. Prazno polje se ne upisuje i ne nagađa se po susednoj koloni. Sheet označen kao <strong>OPIS</strong> ili <strong>PRILOG</strong> ne ide u grid sa kolonama predmera ni predračuna.</p>
+    <p class="mb-0 small">Predmer još nije upisan. Označi koja je kolona opis, JM, količina, cena i ukupno. Prazno polje se ne upisuje i ne nagađa se po susednoj koloni. <strong>OPIS</strong> i <strong>PRILOG</strong> biraš ili za ceo dokument, ili za jedan sheet. Dok važi oznaka dokumenta, sheet se ne bira posebno. Takav dokument ili sheet ne ide u grid sa kolonama predmera ni predračuna.</p>
 </div>
 <div class="modal fade" id="ocColumnMapModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-labelledby="ocColumnMapTitle" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
@@ -23,22 +23,43 @@
                     <h5 class="modal-title" id="ocColumnMapTitle">Kolone predmera</h5>
                 </div>
                 <div class="modal-body">
-                    @forelse($columnPreview as $sheetIndex => $sheet)
+                    @php
+                        $previewByFile = [];
+                        foreach ($columnPreview as $sheetIndex => $sheet) {
+                            $fileKey = (string) ($sheet['file'] ?? '');
+                            $previewByFile[$fileKey][] = ['index' => $sheetIndex] + (is_array($sheet) ? $sheet : []);
+                        }
+                    @endphp
+                    @forelse($previewByFile as $file => $fileSheets)
+                        <div class="border rounded p-2 mb-3 js-oc-file-block">
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                                <div class="small fw-semibold">{{ $file !== '' ? $file : 'Dokument' }}</div>
+                                <input type="hidden" name="files[{{ $loop->index }}][name]" value="{{ $file }}">
+                                <label class="small mb-0">
+                                    Ceo dokument
+                                    <select name="files[{{ $loop->index }}][oznaka]" class="form-select form-select-sm mt-1 js-oc-file-oznaka" style="width:auto;">
+                                        <option value="">Po sheetu</option>
+                                        <option value="opis">OPIS — ceo dokument</option>
+                                        <option value="prilog">PRILOG — ceo dokument</option>
+                                    </select>
+                                </label>
+                            </div>
+                    @foreach($fileSheets as $sheet)
                         @php
-                            $file = (string) ($sheet['file'] ?? '');
+                            $sheetIndex = (int) ($sheet['index'] ?? 0);
                             $sheetName = (string) ($sheet['sheet'] ?? '');
                             $headers = is_array($sheet['headers'] ?? null) ? $sheet['headers'] : [];
                             $suggested = is_array($sheet['suggested'] ?? null) ? $sheet['suggested'] : [];
                         @endphp
-                        <div class="border rounded p-2 mb-3">
-                            <div class="small fw-semibold mb-2">{{ $file !== '' ? $file.' · ' : '' }}{{ $sheetName !== '' ? $sheetName : 'Sheet' }}</div>
+                        <div class="border rounded p-2 mb-2 ms-2 js-oc-sheet-block">
+                            <div class="small fw-semibold mb-2">{{ $sheetName !== '' ? $sheetName : 'Sheet' }}</div>
                             <input type="hidden" name="sheets[{{ $sheetIndex }}][key]" value="{{ $file }}||{{ $sheetName }}">
                             <label class="small mb-2 d-block">
-                                Oznaka
+                                Ovaj sheet
                                 <select name="sheets[{{ $sheetIndex }}][oznaka]" class="form-select form-select-sm mt-1 js-oc-sheet-oznaka" style="width:auto;">
                                     <option value="">Predmer / predračun</option>
-                                    <option value="opis">OPIS — ne ide u grid</option>
-                                    <option value="prilog">PRILOG — ne ide u grid</option>
+                                    <option value="opis">OPIS — samo ovaj sheet</option>
+                                    <option value="prilog">PRILOG — samo ovaj sheet</option>
                                 </select>
                             </label>
                             <div class="d-flex flex-wrap gap-2 js-oc-column-fields">
@@ -58,6 +79,8 @@
                                 @endforeach
                             </div>
                         </div>
+                    @endforeach
+                        </div>
                     @empty
                         <p class="small text-muted mb-0">Nema zaglavlja za izbor. Pokreni obradu ponovo.</p>
                     @endforelse
@@ -71,15 +94,29 @@
 </div>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    document.querySelectorAll('.js-oc-sheet-oznaka').forEach(function (select) {
-        var sync = function () {
-            var box = select.closest('.border');
-            var fields = box ? box.querySelector('.js-oc-column-fields') : null;
-            var hide = select.value === 'opis' || select.value === 'prilog';
-            if (fields) fields.hidden = hide;
+    function sheetSync(select) {
+        var box = select.closest('.js-oc-sheet-block');
+        var fields = box ? box.querySelector('.js-oc-column-fields') : null;
+        var hide = select.disabled || select.value === 'opis' || select.value === 'prilog';
+        if (fields) fields.hidden = hide;
+    }
+    document.querySelectorAll('.js-oc-file-oznaka').forEach(function (fileSelect) {
+        var syncFile = function () {
+            var block = fileSelect.closest('.js-oc-file-block');
+            var whole = fileSelect.value === 'opis' || fileSelect.value === 'prilog';
+            if (!block) return;
+            block.querySelectorAll('.js-oc-sheet-oznaka').forEach(function (sheetSelect) {
+                sheetSelect.disabled = whole;
+                if (whole) sheetSelect.value = '';
+                sheetSync(sheetSelect);
+            });
         };
-        select.addEventListener('change', sync);
-        sync();
+        fileSelect.addEventListener('change', syncFile);
+        syncFile();
+    });
+    document.querySelectorAll('.js-oc-sheet-oznaka').forEach(function (select) {
+        select.addEventListener('change', function () { sheetSync(select); });
+        sheetSync(select);
     });
     var el = document.getElementById('ocColumnMapModal');
     if (!el || !window.bootstrap || !bootstrap.Modal) return;

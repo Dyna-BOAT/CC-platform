@@ -2187,7 +2187,7 @@
                 </div>
                 <div class="collapse {{ session('sheet_oznaka_saved') ? 'show' : '' }}" id="oc-tender-docs-files">
                     <div class="card-body py-2">
-                        <div class="small text-muted mb-2">Jedan Excel fajl, ispod njega njegovi sheetovi. Čekboks fajla ga uključuje u prikaz predmera. Čekboks sheeta određuje da li taj sheet ulazi u poređenje. Oznaka <strong>OPIS</strong> ili <strong>PRILOG</strong> odmah izbacuje sheet iz grida sa kolonama predmera i predračuna. Komentar sheeta vidi ceo tenderski tim. Ko na sheetu poveže poziciju sa ponudom ulazi na listu Obrađuju.</div>
+                        <div class="small text-muted mb-2">Jedan Excel fajl, ispod njega njegovi sheetovi. Oznaka <strong>OPIS</strong> ili <strong>PRILOG</strong> važi ili za ceo dokument, ili za jedan sheet. Dok dokument ima tu oznaku, sheet se ne bira posebno i nijedan njegov sheet ne ide u grid predmera ni predračuna. Komentar sheeta vidi ceo tenderski tim.</div>
             <div class="d-flex flex-column gap-2 small" id="cmp-file-filters">
                 @foreach($predmerFileFilterOptions as $fileOpt)
                     @php
@@ -2198,8 +2198,10 @@
                         $aiFileKey = mb_strtolower((string) (preg_replace('/\.[^.]+$/', '', basename($fileOpt)) ?? $fileOpt));
                         $aiFileDone = $aiStatus === 'done' && isset($aiAnalyzedFiles[$aiFileKey]);
                         $fileSheets = $sheetsByPredmerFile[$fileOpt] ?? [];
+                        $fileGridRole = $comparison->fileGridRole($fileOpt);
                     @endphp
                     <div class="border rounded p-2 bg-white">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
                         <label class="form-check mb-0 d-flex flex-wrap align-items-center gap-2">
                             <input class="form-check-input js-oc-file-filter mt-0" type="checkbox" value="{{ $fileOpt }}" checked>
                             <span class="form-check-label fw-semibold text-break" title="{{ $fileOpt }}">{{ $fileOpt }}</span>
@@ -2210,6 +2212,21 @@
                                 <span class="badge text-bg-warning">{{ $aiStatus === 'processing' ? 'AI u toku' : 'AI nije odrađeno' }}</span>
                             @endif
                         </label>
+                        @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
+                            <form method="POST" action="{{ route('offer-comparison.file-grid-role', $comparison) }}" class="d-inline-flex align-items-center gap-1">
+                                @csrf
+                                <input type="hidden" name="file_name" value="{{ $fileOpt }}">
+                                <label class="small text-muted mb-0">Ceo dokument</label>
+                                <select name="role" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                                    <option value="" @selected($fileGridRole === null)>Po sheetu</option>
+                                    <option value="opis" @selected($fileGridRole === 'opis')>OPIS — ceo dokument</option>
+                                    <option value="prilog" @selected($fileGridRole === 'prilog')>PRILOG — ceo dokument</option>
+                                </select>
+                            </form>
+                        @elseif($fileGridRole)
+                            <span class="badge text-bg-info">{{ $fileGridRole === 'opis' ? 'OPIS — ceo dokument' : 'PRILOG — ceo dokument' }}</span>
+                        @endif
+                        </div>
                         @if($fileSheets !== [])
                             <div class="d-flex flex-column gap-1 mt-2 ms-4">
                                 @foreach($fileSheets as $sheet)
@@ -2237,7 +2254,7 @@
                                         $sfPct = $sf['total'] > 0 ? (int) round(100 * $sf['filled'] / $sf['total']) : 0;
                                         $sfBadge = ($sf['total'] > 0 && $sf['filled'] === $sf['total']) ? 'text-bg-success' : ($sf['filled'] > 0 ? 'text-bg-primary' : 'text-bg-secondary');
                                         $sheetRole = $comparison->sheetRole($fileOpt, $sheet) ?: $comparison->sheetRole($fileOpt, $sheetShort);
-                                        $sheetVanObrade = in_array($sheetRole, \App\Models\OfferComparison::SHEET_ROLES_OUTSIDE_OBRADA, true);
+                                        $sheetVanObrade = $fileGridRole !== null || in_array($sheetRole, \App\Models\OfferComparison::SHEET_ROLES_OUTSIDE_OBRADA, true);
                                     @endphp
                                     <div class="d-flex flex-wrap align-items-center gap-2 border rounded px-2 py-1 {{ $isReady ? 'border-success bg-success-subtle' : '' }}">
                                         <label class="form-check mb-0">
@@ -2245,12 +2262,14 @@
                                                    @checked(! $sheetVanObrade && in_array($sheet, $predmerSelected ?? [], true))>
                                             <span class="form-check-label">{{ $sheetShort }}</span>
                                         </label>
-                                        @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
+                                        @if($fileGridRole)
+                                            <span class="badge text-bg-secondary">važi ceo dokument</span>
+                                        @elseif(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
                                             <form method="POST" action="{{ route('offer-comparison.sheet-material-only', $comparison) }}" class="d-inline-flex align-items-center gap-1">
                                                 @csrf
                                                 <input type="hidden" name="file_name" value="{{ $fileOpt }}">
                                                 <input type="hidden" name="sheet_name" value="{{ $sheet }}">
-                                                <label class="small text-muted mb-0">Oznaka</label>
+                                                <label class="small text-muted mb-0">Ovaj sheet</label>
                                                 <select name="role" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
                                                     <option value="">Predmer / predračun</option>
                                                     @foreach(\App\Models\OfferComparison::SHEET_ROLES as $roleKey => $roleLabel)

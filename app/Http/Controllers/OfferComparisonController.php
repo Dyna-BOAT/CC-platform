@@ -1114,11 +1114,26 @@ class OfferComparisonController extends Controller
             'sheets.*.cena' => 'nullable|integer|min:0|max:80',
             'sheets.*.ukupno' => 'nullable|integer|min:0|max:80',
             'sheets.*.oznaka' => 'nullable|in:opis,prilog',
+            'files' => 'nullable|array|max:40',
+            'files.*.name' => 'nullable|string|max:500',
+            'files.*.oznaka' => 'nullable|in:opis,prilog',
         ]);
 
         $roles = ['opis', 'sifra', 'redni_broj', 'jm', 'kolicina', 'cena', 'ukupno'];
         $map = [];
         $outsideGrid = [];
+        $fileRolesIn = [];
+        foreach ($data['files'] ?? [] as $fileRow) {
+            if (! is_array($fileRow)) {
+                continue;
+            }
+            $fileName = trim((string) ($fileRow['name'] ?? ''));
+            $fileOznaka = trim((string) ($fileRow['oznaka'] ?? ''));
+            if ($fileName === '') {
+                continue;
+            }
+            $fileRolesIn[$fileName] = in_array($fileOznaka, ['opis', 'prilog'], true) ? $fileOznaka : '';
+        }
         $valueColumns = is_array($comparison->meta['value_columns'] ?? null) ? $comparison->meta['value_columns'] : [];
         foreach ($data['sheets'] as $row) {
             if (! is_array($row)) {
@@ -1126,6 +1141,14 @@ class OfferComparisonController extends Controller
             }
             $key = (string) ($row['key'] ?? '');
             if ($key === '') {
+                continue;
+            }
+            [$fileName] = array_pad(explode('||', $key, 2), 2, '');
+            $fileName = trim((string) $fileName);
+            if (($fileRolesIn[$fileName] ?? '') !== '') {
+                $outsideGrid[$key] = $fileRolesIn[$fileName];
+                unset($valueColumns[$key]);
+
                 continue;
             }
             $oznaka = trim((string) ($row['oznaka'] ?? ''));
@@ -1162,17 +1185,36 @@ class OfferComparisonController extends Controller
 
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
         $sheetRoles = is_array($meta['sheet_roles'] ?? null) ? $meta['sheet_roles'] : [];
+        $storedFileRoles = is_array($meta['predmer_file_roles'] ?? null) ? $meta['predmer_file_roles'] : [];
+        $byName = is_array($storedFileRoles['by_name'] ?? null) ? $storedFileRoles['by_name'] : [];
+        foreach ($fileRolesIn as $fileName => $fileOznaka) {
+            if ($fileOznaka === '') {
+                unset($byName[$fileName]);
+            } else {
+                $byName[$fileName] = $fileOznaka;
+            }
+        }
+        $storedFileRoles['by_name'] = $byName;
+        $meta['predmer_file_roles'] = $storedFileRoles;
         foreach ($data['sheets'] as $row) {
             if (! is_array($row)) {
                 continue;
             }
             $key = (string) ($row['key'] ?? '');
-            if ($key === '' || isset($outsideGrid[$key])) {
+            if ($key === '') {
                 continue;
             }
-            unset($sheetRoles[$key]);
+            [$fileName] = array_pad(explode('||', $key, 2), 2, '');
+            $coveredByDocument = ($fileRolesIn[trim((string) $fileName)] ?? '') !== '';
+            if ($coveredByDocument || ! isset($outsideGrid[$key])) {
+                unset($sheetRoles[$key]);
+            }
         }
         foreach ($outsideGrid as $key => $oznaka) {
+            [$fileName] = array_pad(explode('||', $key, 2), 2, '');
+            if (($fileRolesIn[trim((string) $fileName)] ?? '') !== '') {
+                continue;
+            }
             $sheetRoles[$key] = $oznaka;
         }
         $meta['sheet_roles'] = $sheetRoles;
@@ -2365,6 +2407,54 @@ class OfferComparisonController extends Controller
         return $redirect->with('sheet_oznaka_saved', true)->with('success', $role === ''
             ? 'Oznaka sheeta je skinuta.'
             : 'Sheet je označen: '.$label.'.');
+    }
+
+    public function toggleFileGridRole(Request $request, OfferComparison $comparison)
+    {
+        $this->ensureTables();
+        $this->abortUnlessCanEditObrada($comparison);
+        abort_if($comparison->izlaznaPublished(), 403, 'Objavljena izlazna ponuda se ne menja.');
+
+        $data = $request->validate([
+            'file_name' => 'required|string|max:1000',
+            'role' => 'nullable|in:opis,prilog',
+        ]);
+        $file = trim($data['file_name']);
+        abort_if($file === '', 422);
+        abort_unless($this->predmerFileExists($comparison, $file), 422, 'Dokument nije deo tenderske dokumentacije.');
+
+        $role = trim((string) ($data['role'] ?? ''));
+        $rawMeta = $comparison->getRawOriginal('meta');
+        $meta = is_array($rawMeta) ? $rawMeta : json_decode((string) $rawMeta, true);
+        if (! is_array($meta)) {
+            $meta = [];
+        }
+        $stored = is_array($meta['predmer_file_roles'] ?? null) ? $meta['predmer_file_roles'] : [];
+        $byName = is_array($stored['by_name'] ?? null) ? $stored['by_name'] : [];
+        if ($role === '') {
+            unset($byName[$file]);
+        } else {
+            $byName[$file] = $role;
+        }
+        $stored['by_name'] = $byName;
+        $meta['predmer_file_roles'] = $stored;
+        $comparison->update(['meta' => $meta]);
+        $label = $role === '' ? 'po sheetu' : ($role === 'opis' ? 'OPIS' : 'PRILOG');
+        $this->logPrep($comparison, 'dokument_oznaka', $label, [
+            'file' => $file,
+            'role' => $role,
+        ]);
+
+        $redirect = $role === ''
+            ? back()
+            : redirect()->route('offer-comparison.show', [
+                'comparison' => $comparison,
+                'prikaz' => '1',
+            ]);
+
+        return $redirect->with('sheet_oznaka_saved', true)->with('success', $role === ''
+            ? 'Oznaka dokumenta je skinuta. Svaki sheet se bira zasebno.'
+            : 'Ceo dokument je označen: '.$label.'. Ne ide u grid predmera ni predračuna.');
     }
 
     public function storeCellNote(Request $request, OfferComparison $comparison)
@@ -11448,6 +11538,28 @@ class OfferComparisonController extends Controller
         $raw = $comparison->meta['sheet_comments'] ?? [];
 
         return is_array($raw) ? $raw : [];
+    }
+
+    private function predmerFileExists(OfferComparison $comparison, string $file): bool
+    {
+        $file = trim($file);
+        if ($file === '') {
+            return false;
+        }
+        $groups = $comparison->meta['available_sheets_by_file']['predmer'] ?? null;
+        if (is_array($groups)) {
+            foreach ($groups as $group) {
+                if (trim((string) ($group['file_name'] ?? '')) === $file) {
+                    return true;
+                }
+            }
+        }
+        $names = $comparison->meta['predmer_file_names'] ?? null;
+        if (is_array($names) && in_array($file, array_map('strval', $names), true)) {
+            return true;
+        }
+
+        return $comparison->lines()->where('source_file', $file)->exists();
     }
 
     private function predmerSheetExists(OfferComparison $comparison, string $file, string $sheet): bool

@@ -208,6 +208,10 @@ class OfferComparison extends Model
 
     public function sheetExcludedFromObrada(?string $file, ?string $sheet): bool
     {
+        if (in_array($this->fileGridRole($file), ['opis', 'prilog'], true)) {
+            return true;
+        }
+
         return in_array($this->sheetRole($file, $sheet), self::SHEET_ROLES_OUTSIDE_OBRADA, true);
     }
 
