@@ -2188,7 +2188,7 @@
                 <div class="collapse {{ session('sheet_oznaka_saved') ? 'show' : '' }}" id="oc-tender-docs-files">
                     <div class="card-body py-2">
                         <div class="small text-muted mb-2">Jedan Excel fajl, ispod njega njegovi sheetovi. Oznaka <strong>OPIS</strong> ili <strong>PRILOG</strong> važi ili za ceo dokument, ili za jedan sheet. Dok dokument ima tu oznaku, sheet se ne bira posebno i nijedan njegov sheet ne ide u grid predmera ni predračuna. Komentar sheeta vidi ceo tenderski tim.</div>
-            <div class="d-flex flex-column gap-2 small" id="cmp-file-filters">
+            <div class="accordion accordion-flush d-flex flex-column gap-2 small overflow-auto" id="cmp-file-filters" style="max-height: 70vh;">
                 @foreach($predmerFileFilterOptions as $fileOpt)
                     @php
                         $ff = $fileFillCounts[$fileOpt] ?? ['total' => 0, 'filled' => 0];
@@ -2200,8 +2200,8 @@
                         $fileSheets = $sheetsByPredmerFile[$fileOpt] ?? [];
                         $fileGridRole = $comparison->fileGridRole($fileOpt);
                     @endphp
-                    <div class="border rounded p-2 bg-white">
-                        <div class="d-flex flex-wrap align-items-center gap-2">
+                    <div class="accordion-item border rounded bg-white">
+                        <div class="d-flex flex-wrap align-items-center gap-2 px-2 pt-2">
                         <label class="form-check mb-0 d-flex flex-wrap align-items-center gap-2">
                             <input class="form-check-input js-oc-file-filter mt-0" type="checkbox" value="{{ $fileOpt }}" checked>
                             <span class="form-check-label fw-semibold text-break" title="{{ $fileOpt }}">{{ $fileOpt }}</span>
@@ -2228,7 +2228,20 @@
                         @endif
                         </div>
                         @if($fileSheets !== [])
-                            <div class="d-flex flex-column gap-1 mt-2 ms-4">
+                            @php
+                                $docCollapseId = 'oc-doc-sheets-'.$loop->index;
+                                $docSheetsOpen = (string) session('sheet_oznaka_file') === (string) $fileOpt;
+                            @endphp
+                            <button type="button"
+                                    class="accordion-button {{ $docSheetsOpen ? '' : 'collapsed' }} bg-white shadow-none py-1 px-2 small"
+                                    data-bs-toggle="collapse"
+                                    data-bs-target="#{{ $docCollapseId }}"
+                                    aria-expanded="{{ $docSheetsOpen ? 'true' : 'false' }}"
+                                    aria-controls="{{ $docCollapseId }}">
+                                Sheetovi ({{ count($fileSheets) }})
+                            </button>
+                            <div class="collapse {{ $docSheetsOpen ? 'show' : '' }}" id="{{ $docCollapseId }}" data-bs-parent="#cmp-file-filters">
+                            <div class="d-flex flex-column gap-1 px-2 pb-2 overflow-auto" style="max-height: 320px;">
                                 @foreach($fileSheets as $sheet)
                                     @php
                                         $stKey = \App\Models\OfferComparisonSheetStatus::lookupKey('predmer', $sheet);
@@ -2342,6 +2355,7 @@
                                         </div>
                                     </div>
                                 @endforeach
+                            </div>
                             </div>
                         @endif
                     </div>

@@ -30,10 +30,19 @@
                             $previewByFile[$fileKey][] = ['index' => $sheetIndex] + (is_array($sheet) ? $sheet : []);
                         }
                     @endphp
+                    <div class="accordion" id="ocColumnFiles">
                     @forelse($previewByFile as $file => $fileSheets)
-                        <div class="border rounded p-2 mb-3 js-oc-file-block">
+                        @php $colFileId = 'oc-col-file-'.$loop->index; @endphp
+                        <div class="accordion-item js-oc-file-block">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button {{ $loop->first ? '' : 'collapsed' }} py-2" type="button" data-bs-toggle="collapse" data-bs-target="#{{ $colFileId }}" aria-expanded="{{ $loop->first ? 'true' : 'false' }}" aria-controls="{{ $colFileId }}">
+                                    <span class="text-break">{{ $file !== '' ? $file : 'Dokument' }}</span>
+                                    <span class="badge text-bg-secondary ms-2">{{ count($fileSheets) }}</span>
+                                </button>
+                            </h2>
+                            <div id="{{ $colFileId }}" class="accordion-collapse collapse {{ $loop->first ? 'show' : '' }}" data-bs-parent="#ocColumnFiles">
+                            <div class="accordion-body overflow-auto py-2" style="max-height: 360px;">
                             <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                                <div class="small fw-semibold">{{ $file !== '' ? $file : 'Dokument' }}</div>
                                 <input type="hidden" name="files[{{ $loop->index }}][name]" value="{{ $file }}">
                                 <label class="small mb-0">
                                     Ceo dokument
@@ -80,10 +89,13 @@
                             </div>
                         </div>
                     @endforeach
+                            </div>
+                            </div>
                         </div>
                     @empty
                         <p class="small text-muted mb-0">Nema zaglavlja za izbor. Pokreni obradu ponovo.</p>
                     @endforelse
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="submit" class="btn btn-dark" @if($columnPreview === []) disabled @endif>Sačuvaj kolone i učitaj predmer</button>

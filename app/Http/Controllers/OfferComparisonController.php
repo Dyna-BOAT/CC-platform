@@ -2404,7 +2404,7 @@ class OfferComparisonController extends Controller
             ]);
         }
 
-        return $redirect->with('sheet_oznaka_saved', true)->with('success', $role === ''
+        return $redirect->with('sheet_oznaka_saved', true)->with('sheet_oznaka_file', $file)->with('success', $role === ''
             ? 'Oznaka sheeta je skinuta.'
             : 'Sheet je označen: '.$label.'.');
     }
@@ -2452,7 +2452,7 @@ class OfferComparisonController extends Controller
                 'prikaz' => '1',
             ]);
 
-        return $redirect->with('sheet_oznaka_saved', true)->with('success', $role === ''
+        return $redirect->with('sheet_oznaka_saved', true)->with('sheet_oznaka_file', $file)->with('success', $role === ''
             ? 'Oznaka dokumenta je skinuta. Svaki sheet se bira zasebno.'
             : 'Ceo dokument je označen: '.$label.'. Ne ide u grid predmera ni predračuna.');
     }

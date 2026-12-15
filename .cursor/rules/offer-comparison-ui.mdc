@@ -14,6 +14,8 @@ Pre prvog upisa Excel/CSV predmera status je `awaiting_columns` i otvara se dija
 
 **OPIS** i **PRILOG** ne ulaze u grid sa kolonama predmera ni predračuna. Oznaka je ili za ceo dokument (`meta.predmer_file_roles`) ili za jedan sheet (`meta.sheet_roles`). Oznaka dokumenta pokriva sve njegove sheetove; dok važi, oznaka sheeta se ne bira. Kad dokument nema tu oznaku, sheet se bira zasebno. Predmer i predračun ostaju u gridu.
 
+Sheetovi se prikazuju po dokumentu: harmonika (dokument se otvara i zatvara) i skrol liste sheetova. Lista dokumenata u tenderskoj dokumentaciji takođe skroluje.
+
 ## Pečat modal (`#ocStampModal` / stamp save u `show-legacy.blade.php`)
 
 1. Posle uspešnog pečata prikaži poruku tipa „X cena je preimenovano / cene su preimenovane”.
