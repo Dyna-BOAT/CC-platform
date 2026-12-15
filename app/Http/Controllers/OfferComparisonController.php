@@ -559,6 +559,12 @@ class OfferComparisonController extends Controller
             'predmer_projekat' => 'nullable|boolean',
             'predmer_file_ids' => 'nullable|array|max:20',
             'predmer_file_ids.*' => 'string|max:128',
+            'predmer_file_roles' => 'nullable|array|max:40',
+            'predmer_file_roles.*' => 'nullable|in:opis,prilog',
+            'predmer_upload_role_names' => 'nullable|array|max:20',
+            'predmer_upload_role_names.*' => 'string|max:255',
+            'predmer_upload_role_values' => 'nullable|array|max:20',
+            'predmer_upload_role_values.*' => 'nullable|in:opis,prilog',
         ]);
 
         $localOnly = OfferComparisonSource::localOnly();
@@ -876,6 +882,10 @@ class OfferComparisonController extends Controller
                             ? array_values(array_map(static fn (array $doc) => (string) $doc['name'], $tenderPredmerDocs))
                             : null)),
                 'predmer_upload_count' => $hasPredmerUpload ? count($predmerUploads) : null,
+                'predmer_file_roles' => $this->predmerFileRolesForMeta(
+                    $data,
+                    $fromTenderDocs ? $tenderPredmerDocs : []
+                ),
             ]),
         ]);
 
@@ -961,6 +971,54 @@ class OfferComparisonController extends Controller
                 ->route('offer-comparison.show', $comparison)
                 ->with('error', 'Greška: '.$e->getMessage());
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  list<array<string, mixed>>  $tenderPredmerDocs
+     * @return array{by_id: array<string, string>, by_name: array<string, string>}|null
+     */
+    private function predmerFileRolesForMeta(array $data, array $tenderPredmerDocs): ?array
+    {
+        $raw = is_array($data['predmer_file_roles'] ?? null) ? $data['predmer_file_roles'] : [];
+        $nameById = [];
+        foreach ($tenderPredmerDocs as $doc) {
+            $id = trim((string) ($doc['file_id'] ?? ''));
+            $name = trim((string) ($doc['name'] ?? ''));
+            if ($id !== '' && $name !== '') {
+                $nameById[$id] = $name;
+            }
+        }
+        $byId = [];
+        $byName = [];
+        foreach ($raw as $key => $role) {
+            $role = is_string($role) ? trim($role) : '';
+            if (! in_array($role, ['opis', 'prilog'], true)) {
+                continue;
+            }
+            $key = trim((string) $key);
+            if ($key === '') {
+                continue;
+            }
+            $byId[$key] = $role;
+            $byName[$nameById[$key] ?? $key] = $role;
+        }
+        $uploadNames = is_array($data['predmer_upload_role_names'] ?? null) ? array_values($data['predmer_upload_role_names']) : [];
+        $uploadRoles = is_array($data['predmer_upload_role_values'] ?? null) ? array_values($data['predmer_upload_role_values']) : [];
+        foreach ($uploadNames as $index => $uploadName) {
+            $uploadName = trim((string) $uploadName);
+            $uploadRole = trim((string) ($uploadRoles[$index] ?? ''));
+            if ($uploadName === '' || ! in_array($uploadRole, ['opis', 'prilog'], true)) {
+                continue;
+            }
+            $byName[$uploadName] = $uploadRole;
+            $byId[$uploadName] = $uploadRole;
+        }
+        if ($byName === []) {
+            return null;
+        }
+
+        return ['by_id' => $byId, 'by_name' => $byName];
     }
 
     /**
@@ -1055,10 +1113,12 @@ class OfferComparisonController extends Controller
             'sheets.*.kolicina' => 'nullable|integer|min:0|max:80',
             'sheets.*.cena' => 'nullable|integer|min:0|max:80',
             'sheets.*.ukupno' => 'nullable|integer|min:0|max:80',
+            'sheets.*.oznaka' => 'nullable|in:opis,prilog',
         ]);
 
         $roles = ['opis', 'sifra', 'redni_broj', 'jm', 'kolicina', 'cena', 'ukupno'];
         $map = [];
+        $outsideGrid = [];
         $valueColumns = is_array($comparison->meta['value_columns'] ?? null) ? $comparison->meta['value_columns'] : [];
         foreach ($data['sheets'] as $row) {
             if (! is_array($row)) {
@@ -1066,6 +1126,13 @@ class OfferComparisonController extends Controller
             }
             $key = (string) ($row['key'] ?? '');
             if ($key === '') {
+                continue;
+            }
+            $oznaka = trim((string) ($row['oznaka'] ?? ''));
+            if (in_array($oznaka, ['opis', 'prilog'], true)) {
+                $outsideGrid[$key] = $oznaka;
+                unset($valueColumns[$key]);
+
                 continue;
             }
             $entry = [];
@@ -1089,11 +1156,26 @@ class OfferComparisonController extends Controller
                 ]
             );
         }
-        if ($map === []) {
+        if ($map === [] && $outsideGrid === []) {
             return back()->with('error', 'Nema sheeta za mapiranje kolona.');
         }
 
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $sheetRoles = is_array($meta['sheet_roles'] ?? null) ? $meta['sheet_roles'] : [];
+        foreach ($data['sheets'] as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $key = (string) ($row['key'] ?? '');
+            if ($key === '' || isset($outsideGrid[$key])) {
+                continue;
+            }
+            unset($sheetRoles[$key]);
+        }
+        foreach ($outsideGrid as $key => $oznaka) {
+            $sheetRoles[$key] = $oznaka;
+        }
+        $meta['sheet_roles'] = $sheetRoles;
         $meta['predmer_column_map'] = $map;
         $meta['columns_confirmed'] = true;
         $meta['value_columns'] = $valueColumns;
@@ -11421,7 +11503,7 @@ class OfferComparisonController extends Controller
             return false;
         }
 
-        return ! $comparison->sheetExcludedFromObradaGrid(
+        return ! $comparison->excludedFromPredmerGrid(
             (string) ($row['file'] ?? ''),
             (string) ($row['sheet'] ?? '')
         );

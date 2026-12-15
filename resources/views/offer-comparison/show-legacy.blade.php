@@ -2187,7 +2187,7 @@
                 </div>
                 <div class="collapse {{ session('sheet_oznaka_saved') ? 'show' : '' }}" id="oc-tender-docs-files">
                     <div class="card-body py-2">
-                        <div class="small text-muted mb-2">Jedan Excel fajl, ispod njega njegovi sheetovi. Čekboks fajla ga uključuje u prikaz predmera. Čekboks sheeta određuje da li taj sheet ulazi u poređenje. Komentar sheeta vidi ceo tenderski tim. Ko na sheetu poveže poziciju sa ponudom ulazi na listu Obrađuju.</div>
+                        <div class="small text-muted mb-2">Jedan Excel fajl, ispod njega njegovi sheetovi. Čekboks fajla ga uključuje u prikaz predmera. Čekboks sheeta određuje da li taj sheet ulazi u poređenje. Oznaka <strong>OPIS</strong> ili <strong>PRILOG</strong> odmah izbacuje sheet iz grida sa kolonama predmera i predračuna. Komentar sheeta vidi ceo tenderski tim. Ko na sheetu poveže poziciju sa ponudom ulazi na listu Obrađuju.</div>
             <div class="d-flex flex-column gap-2 small" id="cmp-file-filters">
                 @foreach($predmerFileFilterOptions as $fileOpt)
                     @php
@@ -2242,9 +2242,25 @@
                                     <div class="d-flex flex-wrap align-items-center gap-2 border rounded px-2 py-1 {{ $isReady ? 'border-success bg-success-subtle' : '' }}">
                                         <label class="form-check mb-0">
                                             <input form="oc-sheet-filter-form" class="form-check-input" type="checkbox" name="predmer_sheets[]" value="{{ $sheet }}"
-                                                   @checked(in_array($sheet, $predmerSelected ?? [], true))>
+                                                   @checked(! $sheetVanObrade && in_array($sheet, $predmerSelected ?? [], true))>
                                             <span class="form-check-label">{{ $sheetShort }}</span>
                                         </label>
+                                        @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
+                                            <form method="POST" action="{{ route('offer-comparison.sheet-material-only', $comparison) }}" class="d-inline-flex align-items-center gap-1">
+                                                @csrf
+                                                <input type="hidden" name="file_name" value="{{ $fileOpt }}">
+                                                <input type="hidden" name="sheet_name" value="{{ $sheet }}">
+                                                <label class="small text-muted mb-0">Oznaka</label>
+                                                <select name="role" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                                                    <option value="">Predmer / predračun</option>
+                                                    @foreach(\App\Models\OfferComparison::SHEET_ROLES as $roleKey => $roleLabel)
+                                                        <option value="{{ $roleKey }}" @selected($sheetRole === $roleKey)>{{ $roleLabel }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </form>
+                                        @elseif($sheetRole)
+                                            <span class="badge text-bg-info">{{ \App\Models\OfferComparison::SHEET_ROLES[$sheetRole] }}</span>
+                                        @endif
                                         @if($sheetVanObrade)
                                             <span class="badge text-bg-secondary">van obrade</span>
                                         @else
@@ -2286,22 +2302,6 @@
                                             @php
                                                 $sheetRole = $sheetRole ?? ($comparison->sheetRole($fileOpt, $sheet) ?: $comparison->sheetRole($fileOpt, $sheetShort));
                                             @endphp
-                                            @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
-                                                <form method="POST" action="{{ route('offer-comparison.sheet-material-only', $comparison) }}" class="d-inline-flex align-items-center gap-2">
-                                                    @csrf
-                                                    <input type="hidden" name="file_name" value="{{ $fileOpt }}">
-                                                    <input type="hidden" name="sheet_name" value="{{ $sheet }}">
-                                                    <label class="small text-muted mb-0">Oznaka</label>
-                                                    <select name="role" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
-                                                        <option value="">Bez oznake</option>
-                                                        @foreach(\App\Models\OfferComparison::SHEET_ROLES as $roleKey => $roleLabel)
-                                                            <option value="{{ $roleKey }}" @selected($sheetRole === $roleKey)>{{ $roleLabel }}</option>
-                                                        @endforeach
-                                                    </select>
-                                                </form>
-                                            @elseif($sheetRole)
-                                                <span class="badge text-bg-info">{{ \App\Models\OfferComparison::SHEET_ROLES[$sheetRole] }}</span>
-                                            @endif
                                             @foreach($sheetNotes as $note)
                                                 <div class="small mt-1">
                                                     <span class="fw-semibold">{{ $note['name'] ?? '' }}</span>

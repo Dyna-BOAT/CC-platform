@@ -82,6 +82,7 @@
                             Dokumenti iz tenderske dokumentacije
                             ({{ count($tenderPredmerFiles) }} Excel). Označi samo one koje želiš u poređenje —
                             manje fajlova = brže učitavanje pri velikom broju pozicija.
+                            <strong>OPIS</strong> i <strong>PRILOG</strong> ne ulaze u grid sa kolonama predmera ni predračuna.
                         </p>
                         <div class="d-flex flex-wrap gap-2 mb-2">
                             <button type="button" class="btn btn-outline-secondary btn-sm" id="oc-predmer-select-all">Izaberi sve</button>
@@ -89,16 +90,24 @@
                         </div>
                         <div id="oc-tender-predmer-list" class="border rounded p-2 mb-2" style="max-height: 280px; overflow: auto;">
                             @foreach($tenderPredmerFiles as $doc)
-                                <div class="form-check">
-                                    <input class="form-check-input js-final-doc" type="checkbox" name="predmer_file_ids[]"
-                                           value="{{ $doc['file_id'] }}" id="tender-doc-{{ $loop->index }}"
-                                           @checked(!$predmerSelectionSubmitted || in_array((string) $doc['file_id'], $oldPredmerIds, true))>
-                                    <label class="form-check-label" for="tender-doc-{{ $loop->index }}">
-                                        <a href="{{ $doc['url'] }}" target="_blank" rel="noopener">{{ $doc['name'] }}</a>
-                                        @if(!empty($doc['path']))
-                                            <span class="text-muted small">· {{ $doc['path'] }}</span>
-                                        @endif
-                                    </label>
+                                @php $oldFileRole = (string) old('predmer_file_roles.'.$doc['file_id'], ''); @endphp
+                                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                    <div class="form-check mb-0">
+                                        <input class="form-check-input js-final-doc" type="checkbox" name="predmer_file_ids[]"
+                                               value="{{ $doc['file_id'] }}" id="tender-doc-{{ $loop->index }}"
+                                               @checked(!$predmerSelectionSubmitted || in_array((string) $doc['file_id'], $oldPredmerIds, true))>
+                                        <label class="form-check-label" for="tender-doc-{{ $loop->index }}">
+                                            <a href="{{ $doc['url'] }}" target="_blank" rel="noopener">{{ $doc['name'] }}</a>
+                                            @if(!empty($doc['path']))
+                                                <span class="text-muted small">· {{ $doc['path'] }}</span>
+                                            @endif
+                                        </label>
+                                    </div>
+                                    <select name="predmer_file_roles[{{ $doc['file_id'] }}]" class="form-select form-select-sm" style="width:auto;" title="OPIS i PRILOG ne idu u grid predmera ni predračuna">
+                                        <option value="" @selected($oldFileRole === '')>Predmer / predračun</option>
+                                        <option value="opis" @selected($oldFileRole === 'opis')>OPIS — ne ide u grid</option>
+                                        <option value="prilog" @selected($oldFileRole === 'prilog')>PRILOG — ne ide u grid</option>
+                                    </select>
                                 </div>
                             @endforeach
                         </div>
@@ -120,6 +129,7 @@
                             <input type="file" name="predmer_files[]" id="oc-predmer-file" class="form-control" multiple
                                    accept=".xlsx,.xls,.xlsm,.csv,.pdf"
                                    @if(($tenderPredmerFiles ?? []) === []) required @endif>
+                            <div id="oc-predmer-upload-roles" class="d-flex flex-column gap-1 mt-2"></div>
                         </div>
                     </div>
                     <div class="small text-muted">
@@ -137,6 +147,7 @@
                         <label class="form-label small">ili upload (više fajlova)</label>
                         <input type="file" name="predmer_files[]" id="oc-predmer-file" class="form-control" multiple
                                accept=".xlsx,.xls,.xlsm,.csv,.pdf">
+                        <div id="oc-predmer-upload-roles" class="d-flex flex-column gap-1 mt-2"></div>
                     </div>
                 </div>
                 <div class="small text-muted">
@@ -464,6 +475,48 @@
         btnPredmerNone.addEventListener('click', function () {
             document.querySelectorAll('#oc-tender-predmer-list .js-final-doc').forEach(function (el) { el.checked = false; });
         });
+    }
+
+    function renderUploadRoles() {
+        const host = document.getElementById('oc-predmer-upload-roles');
+        const input = document.getElementById('oc-predmer-file');
+        if (!host || !input) return;
+        host.innerHTML = '';
+        const files = input.files ? Array.from(input.files) : [];
+        files.forEach(function (file) {
+            const row = document.createElement('div');
+            row.className = 'd-flex flex-wrap align-items-center gap-2';
+            const name = document.createElement('span');
+            name.className = 'small text-break';
+            name.textContent = file.name;
+            const select = document.createElement('select');
+            select.className = 'form-select form-select-sm';
+            select.style.width = 'auto';
+            select.name = 'predmer_upload_role_values[]';
+            select.title = 'OPIS i PRILOG ne idu u grid predmera ni predračuna';
+            const hidden = document.createElement('input');
+            hidden.type = 'hidden';
+            hidden.name = 'predmer_upload_role_names[]';
+            hidden.value = file.name;
+            [
+                ['', 'Predmer / predračun'],
+                ['opis', 'OPIS — ne ide u grid'],
+                ['prilog', 'PRILOG — ne ide u grid']
+            ].forEach(function (pair) {
+                const opt = document.createElement('option');
+                opt.value = pair[0];
+                opt.textContent = pair[1];
+                select.appendChild(opt);
+            });
+            row.appendChild(hidden);
+            row.appendChild(name);
+            row.appendChild(select);
+            host.appendChild(row);
+        });
+    }
+    const uploadRoleInput = document.getElementById('oc-predmer-file');
+    if (uploadRoleInput) {
+        uploadRoleInput.addEventListener('change', renderUploadRoles);
     }
 
     function hasAnyOffers() {

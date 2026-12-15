@@ -177,6 +177,7 @@ class OfferComparisonRunner
                 return;
             }
             $this->predmerColumnOverrides = $this->columnOverridesFromComparison($comparison);
+            $outsidePredmerGrid = false;
 
             // Jedan dokument po jedan: parse → blob → free RAM pre sledećeg Excela.
             $blobStore = app(OfferComparisonSheetBlobStore::class);
@@ -202,7 +203,14 @@ class OfferComparisonRunner
                     'message' => $message,
                 ]);
             };
-            $predmerItems = $this->parseOfferItems($predmerPath, $predmerSheets, $file1Label, $originalGridSheets, $fileProgress);
+            if ($this->fileStaysOutOfPredmerGrid($comparison, $file1Label, $firstFileSheets)) {
+                $outsidePredmerGrid = true;
+                $predmerItems = [];
+                $fileProgress('OPIS/PRILOG ne ide u grid: '.$file1Label);
+            } else {
+                $predmerItems = $this->parseOfferItems($predmerPath, $predmerSheets, $file1Label, $originalGridSheets, $fileProgress);
+                $predmerItems = $this->withoutPredmerGridSheets($comparison, $predmerItems, $outsidePredmerGrid);
+            }
             $fileProgress('Upisujem predmer u bazu (sheet podaci)…');
             $this->flushPredmerDocumentBatch(
                 $comparison,
@@ -267,7 +275,14 @@ class OfferComparisonRunner
                         'message' => $message,
                     ]);
                 };
-                $extraItems = $this->parseOfferItems($extraPath, null, $extraFileLabel, $originalGridSheets, $extraProgress);
+                if ($this->fileStaysOutOfPredmerGrid($comparison, $extraFileLabel, $labeledSheets)) {
+                    $outsidePredmerGrid = true;
+                    $extraItems = [];
+                    $extraProgress('OPIS/PRILOG ne ide u grid: '.$extraFileLabel);
+                } else {
+                    $extraItems = $this->parseOfferItems($extraPath, null, $extraFileLabel, $originalGridSheets, $extraProgress);
+                    $extraItems = $this->withoutPredmerGridSheets($comparison, $extraItems, $outsidePredmerGrid);
+                }
                 $extraProgress('Upisujem predmer u bazu: '.$extraFileLabel);
                 // Uvek flush sheet gridova ovog dokumenta; u linije idu samo novi match_key-evi.
                 $this->flushPredmerDocumentBatch(
@@ -303,7 +318,7 @@ class OfferComparisonRunner
                     'message' => 'Obrađen predmer: '.$extraFileLabel,
                 ]);
             }
-            if ($predmerItems === []) {
+            if ($predmerItems === [] && ! $outsidePredmerGrid) {
                 throw new \RuntimeException('Predmer nema prepoznatih stavki (proveri Excel/PDF: poz/šifra, opis, količina…).');
             }
 
@@ -2784,8 +2799,10 @@ class OfferComparisonRunner
         }
 
         $preview = [];
-        foreach ($this->reader->previewColumnSheets($predmerPath, $onlySheets) as $sheet) {
-            $preview[] = ['file' => $file1Label] + $sheet;
+        if (! in_array($comparison->fileGridRole($file1Label), ['opis', 'prilog'], true)) {
+            foreach ($this->reader->previewColumnSheets($predmerPath, $onlySheets) as $sheet) {
+                $preview[] = ['file' => $file1Label] + $sheet;
+            }
         }
         foreach ($extraPaths as $index => $extraPath) {
             if (! is_string($extraPath) || $extraPath === '') {
@@ -2798,6 +2815,9 @@ class OfferComparisonRunner
                 ?? ($extraDownloadedNames[$index] ?? null)
                 ?? ('Fajl '.$fileIndex)
             );
+            if (in_array($comparison->fileGridRole($label), ['opis', 'prilog'], true)) {
+                continue;
+            }
             foreach ($this->reader->previewColumnSheets($extraPath, null) as $sheet) {
                 $preview[] = ['file' => $label] + $sheet;
             }
@@ -2822,6 +2842,72 @@ class OfferComparisonRunner
         ]);
 
         return true;
+    }
+
+    /**
+     * Ceo dokument označen kao OPIS ili PRILOG ne ulazi u grid predmera ni predračuna.
+     *
+     * @param  list<string>  $sheets
+     */
+    private function fileStaysOutOfPredmerGrid(OfferComparison $comparison, string $fileLabel, array $sheets): bool
+    {
+        $role = $comparison->fileGridRole($fileLabel);
+        if (! in_array($role, ['opis', 'prilog'], true)) {
+            return false;
+        }
+        $this->stampOutsideGridSheets($comparison, $fileLabel, $sheets, $role);
+
+        return true;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $items
+     * @return list<array<string, mixed>>
+     */
+    private function withoutPredmerGridSheets(OfferComparison $comparison, array $items, bool &$outsidePredmerGrid): array
+    {
+        $kept = [];
+        foreach ($items as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $file = (string) ($item['source_file'] ?? '');
+            $sheet = (string) ($item['source_sheet'] ?? '');
+            if ($comparison->excludedFromPredmerGrid($file, $sheet)) {
+                $outsidePredmerGrid = true;
+
+                continue;
+            }
+            $kept[] = $item;
+        }
+
+        return $kept;
+    }
+
+    /**
+     * @param  list<string>  $sheets
+     */
+    private function stampOutsideGridSheets(OfferComparison $comparison, string $fileLabel, array $sheets, string $role): void
+    {
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $roles = is_array($meta['sheet_roles'] ?? null) ? $meta['sheet_roles'] : [];
+        $fileLabel = trim($fileLabel);
+        foreach ($sheets as $sheet) {
+            $sheet = trim((string) $sheet);
+            if ($sheet === '') {
+                continue;
+            }
+            $roles[$fileLabel.'||'.$sheet] = $role;
+            if (preg_match('/^F\d+:\s*(.+)$/u', $sheet, $match)) {
+                $short = trim((string) $match[1]);
+                if ($short !== '') {
+                    $roles[$fileLabel.'||'.$short] = $role;
+                }
+            }
+        }
+        $meta['sheet_roles'] = $roles;
+        $comparison->meta = $meta;
+        $comparison->save();
     }
 
     /**

@@ -216,6 +216,43 @@ class OfferComparison extends Model
         return in_array($this->sheetRole($file, $sheet), self::SHEET_ROLES_OUTSIDE_GRID, true);
     }
 
+    /**
+     * Oznaka celog dokumenta pri izboru za analizu: opis ili prilog.
+     * Predmer i predračun ostaju u gridu.
+     */
+    public function fileGridRole(?string $fileName): ?string
+    {
+        $stored = $this->meta['predmer_file_roles']['by_name'] ?? null;
+        if (! is_array($stored) || $stored === []) {
+            return null;
+        }
+        $name = mb_strtolower(trim((string) $fileName));
+        if ($name === '') {
+            return null;
+        }
+        $base = mb_strtolower(trim((string) basename(str_replace('\\', '/', (string) $fileName))));
+        foreach ($stored as $label => $role) {
+            if (! in_array($role, ['opis', 'prilog'], true)) {
+                continue;
+            }
+            $candidate = mb_strtolower(trim((string) $label));
+            if ($candidate === $name || $candidate === $base) {
+                return $role;
+            }
+        }
+
+        return null;
+    }
+
+    public function excludedFromPredmerGrid(?string $file, ?string $sheet): bool
+    {
+        if (in_array($this->fileGridRole($file), ['opis', 'prilog'], true)) {
+            return true;
+        }
+
+        return $this->sheetExcludedFromObradaGrid($file, $sheet);
+    }
+
     public function lineCountsForObrada(OfferComparisonLine $line): bool
     {
         return ! $this->sheetExcludedFromObrada($line->source_file, $line->source_sheet)

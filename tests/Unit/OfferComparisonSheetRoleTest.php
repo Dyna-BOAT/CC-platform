@@ -28,4 +28,29 @@ class OfferComparisonSheetRoleTest extends TestCase
         $this->assertFalse($comparison->sheetExcludedFromObradaGrid('predmer.xlsx', 'Radovi'));
         $this->assertTrue($comparison->sheetExcludedFromObrada('predmer.xlsx', 'REKAPITULACIJA'));
     }
+
+    public function test_opis_and_prilog_documents_stay_out_of_predmer_and_predracun_grid(): void
+    {
+        $comparison = new OfferComparison;
+        $comparison->meta = [
+            'predmer_file_roles' => [
+                'by_name' => [
+                    'opis-radova.xlsx' => 'opis',
+                    'prilog-1.pdf' => 'prilog',
+                    'troskovnik.xlsx' => 'predmer',
+                ],
+            ],
+            'sheet_roles' => [
+                'troskovnik.xlsx||Tekst' => 'opis',
+            ],
+        ];
+
+        $this->assertSame('opis', $comparison->fileGridRole('opis-radova.xlsx'));
+        $this->assertSame('prilog', $comparison->fileGridRole('prilog-1.pdf'));
+        $this->assertNull($comparison->fileGridRole('troskovnik.xlsx'));
+        $this->assertTrue($comparison->excludedFromPredmerGrid('opis-radova.xlsx', 'Bilo koji'));
+        $this->assertTrue($comparison->excludedFromPredmerGrid('prilog-1.pdf', 'Prilog'));
+        $this->assertTrue($comparison->excludedFromPredmerGrid('troskovnik.xlsx', 'Tekst'));
+        $this->assertFalse($comparison->excludedFromPredmerGrid('troskovnik.xlsx', 'Troškovnik'));
+    }
 }
