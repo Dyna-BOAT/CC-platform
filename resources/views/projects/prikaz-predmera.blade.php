@@ -89,11 +89,23 @@
                 @else
                     <ul class="list-group">
                         @foreach($finalFiles as $file)
-                            <li class="list-group-item d-flex justify-content-between align-items-center">
-                                <span>{{ $file['name'] }}</span>
-                                @if($file['link'])
-                                    <a href="{{ $file['link'] }}" target="_blank" class="btn btn-sm btn-outline-primary">Otvori sa cenama</a>
-                                @endif
+                            @php
+                                $zipName = (string) ($approvedZip['name'] ?? '');
+                                $isApprovedZip = ! empty($approvedZip['available']) && (
+                                    ($zipName !== '' && strcasecmp((string) $file['name'], $zipName) === 0)
+                                    || str_ends_with(strtolower((string) $file['name']), '.zip')
+                                );
+                            @endphp
+                            <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                                <span class="text-break">{{ $file['name'] }}</span>
+                                <span class="d-flex flex-wrap gap-2">
+                                    @if($file['link'])
+                                        <a href="{{ $file['link'] }}" target="_blank" class="btn btn-sm btn-outline-primary">Otvori sa cenama</a>
+                                    @endif
+                                    @if($isApprovedZip)
+                                        <a href="{{ route('projects.prikaz-predmera.bez-cena', $project) }}" class="btn btn-sm btn-outline-dark">Otvori bez cena</a>
+                                    @endif
+                                </span>
                             </li>
                         @endforeach
                     </ul>

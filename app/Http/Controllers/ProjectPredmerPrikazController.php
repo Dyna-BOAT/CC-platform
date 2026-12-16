@@ -80,10 +80,12 @@ class ProjectPredmerPrikazController extends Controller
     public function downloadApproved(Project $project)
     {
         abort_unless(auth()->check(), 403);
+        $user = auth()->user();
         abort_unless(
-            PredmerCommercialAccess::seesApprovedOfferWithoutOutgoingPrices(auth()->user()),
+            PredmerCommercialAccess::seesApprovedOfferWithoutOutgoingPrices($user)
+                || PredmerCommercialAccess::canSeePrices($user),
             403,
-            'Pregled bez izlaznih cena je za sektor Izvođenje, osim direktora.'
+            'Pregled bez izlaznih cena nije dozvoljen za ovaj nalog.'
         );
         $project->load('tender');
         abort_unless($project->tender, 404, 'Projekat nema tender.');
