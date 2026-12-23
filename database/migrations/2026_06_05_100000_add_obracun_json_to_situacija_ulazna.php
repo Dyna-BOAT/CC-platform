@@ -10,7 +10,7 @@ return new class extends Migration
     {
         if (Schema::hasTable('situacija_ulazna') && ! Schema::hasColumn('situacija_ulazna', 'obracun_json')) {
             Schema::table('situacija_ulazna', function (Blueprint $table) {
-                $table->json('obracun_json')->nullable()->after('vrednost');
+                $table->json('obracun_json')->nullable();
             });
         }
     }

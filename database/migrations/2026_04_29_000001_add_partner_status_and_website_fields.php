@@ -12,17 +12,17 @@ return new class extends Migration
 
         Schema::table('poslovni_partners', function (Blueprint $table) {
             if (!Schema::hasColumn('poslovni_partners', 'website')) {
-                $table->string('website', 255)->nullable()->after('email');
+                $table->string('website', 255)->nullable();
             }
             if (!Schema::hasColumn('poslovni_partners', 'primarna_delatnost')) {
-                $table->text('primarna_delatnost')->nullable()->after('website');
+                $table->text('primarna_delatnost')->nullable();
             }
             if (!Schema::hasColumn('poslovni_partners', 'partner_status')) {
-                $table->string('partner_status', 40)->nullable()->after('primarna_delatnost');
+                $table->string('partner_status', 40)->nullable();
                 $table->index('partner_status');
             }
             if (!Schema::hasColumn('poslovni_partners', 'partner_status_komentar')) {
-                $table->text('partner_status_komentar')->nullable()->after('partner_status');
+                $table->text('partner_status_komentar')->nullable();
             }
         });
     }

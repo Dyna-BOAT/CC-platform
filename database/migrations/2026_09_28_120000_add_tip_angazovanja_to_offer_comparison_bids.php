@@ -16,7 +16,7 @@ return new class extends Migration
             Schema::table('offer_comparison_bids', function (Blueprint $table) {
                 $table->foreignId('lista_ponuda_id')
                     ->nullable()
-                    ->after('poslovni_partner_id')
+                    
                     ->constrained('lista_ponudas')
                     ->nullOnDelete();
             });
@@ -24,7 +24,7 @@ return new class extends Migration
 
         if (! Schema::hasColumn('offer_comparison_bids', 'tip_angazovanja')) {
             Schema::table('offer_comparison_bids', function (Blueprint $table) {
-                $table->string('tip_angazovanja', 32)->nullable()->after('label');
+                $table->string('tip_angazovanja', 32)->nullable();
             });
         }
 

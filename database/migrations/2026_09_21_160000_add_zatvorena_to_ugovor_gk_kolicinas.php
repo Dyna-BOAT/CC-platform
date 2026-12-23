@@ -16,8 +16,8 @@ return new class extends Migration
         }
 
         Schema::table('ugovor_gk_kolicinas', function (Blueprint $table) {
-            $table->boolean('zatvorena')->default(false)->after('napomena');
-            $table->timestamp('zatvorena_at')->nullable()->after('zatvorena');
+            $table->boolean('zatvorena')->default(false);
+            $table->timestamp('zatvorena_at')->nullable();
         });
     }
 

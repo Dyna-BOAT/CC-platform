@@ -12,7 +12,7 @@ return new class extends Migration
             if (!Schema::hasColumn('plan_ugovaranjas', 'podpozicija_radova_id')) {
                 $table->unsignedBigInteger('podpozicija_radova_id')
                     ->nullable()
-                    ->after('pozicija_radova_id');
+                    ;
                 $table->index('podpozicija_radova_id');
             }
         });

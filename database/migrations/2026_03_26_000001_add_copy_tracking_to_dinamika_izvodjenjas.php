@@ -10,10 +10,10 @@ return new class extends Migration
     {
         Schema::table('dinamika_izvodjenjas', function (Blueprint $table) {
             if (!Schema::hasColumn('dinamika_izvodjenjas', 'copied_from_id')) {
-                $table->unsignedBigInteger('copied_from_id')->nullable()->after('nadlezni_dinamika_id');
+                $table->unsignedBigInteger('copied_from_id')->nullable();
             }
             if (!Schema::hasColumn('dinamika_izvodjenjas', 'is_changed')) {
-                $table->boolean('is_changed')->default(false)->after('copied_from_id');
+                $table->boolean('is_changed')->default(false);
             }
         });
 

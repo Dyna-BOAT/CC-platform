@@ -15,8 +15,6 @@ class EmailSignatureRenderer
     /** Logo (gornja slika). */
     public const LOGO_WIDTH_PX = 280;
 
-    private const DEFAULT_COMPANY_NAME = 'STRUCTURA CONCEPT doo';
-
     private const DEFAULT_COMPANY_ADDRESS = 'Južni bulevar 84, 11000 Belgrade';
 
     private const DEFAULT_COMPANY_WEBSITE = 'www.structuraconcept.com';
@@ -67,7 +65,8 @@ class EmailSignatureRenderer
         }
 
         $accent = self::DEFAULT_ACCENT;
-        $headerUrl = $template ? $template->headerImageUrl() : null;
+        $headerUrl = $this->signatureLogoUrl($template);
+        $brandName = $this->companyName($template);
         $footerUrl = $template ? $template->footerImageUrl() : null;
         $bodyTitle = $template ? trim((string) $template->body_title) : '';
         $body = $template ? trim((string) $template->body_html) : '';
@@ -86,7 +85,7 @@ class EmailSignatureRenderer
         if ($headerUrl) {
             $safe = e($headerUrl);
             $html .= '<div style="margin:0 0 12px 0;' . $this->contentWidthStyle() . '">'
-                . '<img src="' . $safe . '" alt="Structura Concept" style="' . $this->logoImageStyle() . '" />'
+                . '<img src="' . $safe . '" alt="' . e($brandName) . '" style="' . $this->logoImageStyle() . '" />'
                 . '</div>';
         }
 
@@ -219,7 +218,7 @@ class EmailSignatureRenderer
 
     private function renderCompanyLineHtml(?EmailSignatureTemplate $template, string $accent, ?User $user = null): string
     {
-        $name = trim((string) ($template?->company_name ?? '')) ?: self::DEFAULT_COMPANY_NAME;
+        $name = $this->companyName($template);
         $address = $this->resolveCompanyAddress($template, $user);
         $website = trim((string) ($template?->company_website ?? '')) ?: self::DEFAULT_COMPANY_WEBSITE;
         $websiteUrl = $this->normalizeWebsiteUrl($website);
@@ -239,7 +238,7 @@ class EmailSignatureRenderer
 
     private function renderCompanyLinePlain(?EmailSignatureTemplate $template, ?User $user = null): string
     {
-        $name = trim((string) ($template?->company_name ?? '')) ?: self::DEFAULT_COMPANY_NAME;
+        $name = $this->companyName($template);
         $address = $this->resolveCompanyAddress($template, $user);
         $website = trim((string) ($template?->company_website ?? '')) ?: self::DEFAULT_COMPANY_WEBSITE;
 
@@ -272,6 +271,34 @@ class EmailSignatureRenderer
             . '<a href="' . $href . '" target="_blank" rel="noopener noreferrer" '
             . 'style="color:' . e($accent) . ';text-decoration:underline;">' . $displayUrl . '</a>'
             . '</div>';
+    }
+
+    private function companyName(?EmailSignatureTemplate $template): string
+    {
+        $stored = trim((string) ($template?->company_name ?? ''));
+        $legacy = [
+            'structura concept',
+            'structura concept doo',
+            'structura concept d.o.o.',
+            'structura concept d.o.o. beograd',
+        ];
+        if ($stored === '' || in_array(mb_strtolower($stored), $legacy, true)) {
+            return app(CompanyBrandService::class)->displayName();
+        }
+
+        return $stored;
+    }
+
+    private function signatureLogoUrl(?EmailSignatureTemplate $template): ?string
+    {
+        $brand = app(CompanyBrandService::class);
+        if ($brand->hasCustomLogo()) {
+            return $brand->logoUrl();
+        }
+
+        $header = $template?->headerImageUrl();
+
+        return is_string($header) && $header !== '' ? $header : null;
     }
 
     private function normalizeWebsiteUrl(string $website): string

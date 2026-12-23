@@ -103,11 +103,14 @@
                                 @endif
                                 <li><a class="dropdown-item" href="{{ route('projects.show', $project) }}"><i class="bi bi-folder"></i> Dokumentacija</a></li>
                                 @if($canModel)<li><a class="dropdown-item" href="{{ route('model.ifc-models.index', $project->id) }}"><i class="bi bi-building"></i> 3D model</a></li>@endif
-                                @if($project->tender_id)
+                                @unless($isTenderDocumentationOnly)
                                     <li><hr class="dropdown-divider"></li>
-                                    @unless($isTenderDocumentationOnly)
-                                        <li><a class="dropdown-item" href="{{ route('projects.sendUpitPonuda', $project->id) }}"><i class="bi bi-envelope-plus"></i> Slanje upita za ponudu</a></li>
-                                    @endunless
+                                    <li><a class="dropdown-item" href="{{ route('projects.sendUpitPonuda', $project->id) }}"><i class="bi bi-envelope-plus"></i> Slanje upita za ponudu</a></li>
+                                @endunless
+                                @if($project->tender_id)
+                                    @if($isTenderDocumentationOnly)
+                                        <li><hr class="dropdown-divider"></li>
+                                    @endif
                                     <li><a class="dropdown-item" href="{{ route('lista-upita-ponuda', $project->tender_id) }}"><i class="bi bi-list-check"></i> Lista upita za ponudu</a></li>
                                     @if(\App\Support\UserRoleAccess::canOpenAnalizaPonuda($u) || $isTenderDocumentationOnly)
                                         <li><a class="dropdown-item" href="{{ route('analiza.ponuda', ['tender' => $project->tender_id]) }}"><i class="bi bi-file-earmark-check"></i> Saglasnosti na ponude</a></li>

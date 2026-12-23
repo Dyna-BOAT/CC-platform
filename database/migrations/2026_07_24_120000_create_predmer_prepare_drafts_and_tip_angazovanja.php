@@ -23,7 +23,7 @@ return new class extends Migration
 
         if (Schema::hasTable('dinamika_izvodjenjas') && ! Schema::hasColumn('dinamika_izvodjenjas', 'tip_angazovanja')) {
             Schema::table('dinamika_izvodjenjas', function (Blueprint $table) {
-                $table->string('tip_angazovanja', 32)->nullable()->after('status_aktivnosti');
+                $table->string('tip_angazovanja', 32)->nullable();
                 $table->index('tip_angazovanja');
             });
         }

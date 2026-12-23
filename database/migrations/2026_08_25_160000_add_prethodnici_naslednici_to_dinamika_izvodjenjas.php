@@ -10,13 +10,13 @@ return new class extends Migration
     {
         Schema::table('dinamika_izvodjenjas', function (Blueprint $table) {
             if (!Schema::hasColumn('dinamika_izvodjenjas', 'trajanje')) {
-                $table->string('trajanje')->nullable()->after('kraj_ir');
+                $table->string('trajanje')->nullable();
             }
             if (!Schema::hasColumn('dinamika_izvodjenjas', 'prethodnici')) {
-                $table->text('prethodnici')->nullable()->after('trajanje');
+                $table->text('prethodnici')->nullable();
             }
             if (!Schema::hasColumn('dinamika_izvodjenjas', 'naslednici')) {
-                $table->text('naslednici')->nullable()->after('prethodnici');
+                $table->text('naslednici')->nullable();
             }
         });
     }

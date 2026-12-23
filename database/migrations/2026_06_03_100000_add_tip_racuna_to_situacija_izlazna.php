@@ -14,10 +14,10 @@ return new class extends Migration
 
         Schema::table('situacija_izlazna', function (Blueprint $table) {
             if (!Schema::hasColumn('situacija_izlazna', 'tip_racuna')) {
-                $table->string('tip_racuna', 30)->nullable()->after('tip');
+                $table->string('tip_racuna', 30)->nullable();
             }
             if (!Schema::hasColumn('situacija_izlazna', 'dinamika_izvodjenja_id')) {
-                $table->unsignedBigInteger('dinamika_izvodjenja_id')->nullable()->after('anex_ugovor_investitor_id');
+                $table->unsignedBigInteger('dinamika_izvodjenja_id')->nullable();
                 $table->foreign('dinamika_izvodjenja_id')
                     ->references('id')
                     ->on('dinamika_izvodjenjas')

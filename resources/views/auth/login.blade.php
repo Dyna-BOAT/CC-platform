@@ -3,7 +3,7 @@
 @section('content')
 <div class="text-center mb-4">
     <a class="navbar-brand" href="{{ url('/') }}">
-        <img src="{{ asset('images/SC_logo_crna_slova.png') }}" alt="Logo" style="height: 95px;">
+        <x-company-logo style="height: 95px;" />
     </a>
 </div>
 

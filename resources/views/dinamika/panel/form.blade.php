@@ -43,6 +43,17 @@
         </select>
     </div>
 
+    <div class="col-12">
+        <label for="{{ $stavka_id }}opis_radova" class="form-label">Opis radova <span class="text-danger">*</span></label>
+        <textarea class="form-control"
+                  id="{{ $stavka_id }}opis_radova"
+                  name="opis_radova"
+                  rows="3"
+                  required
+                  placeholder="npr. Postavka ozvučenja">{{ ($stavka_id === 'new_' && old('dinamika_form') === 'add') ? old('opis_radova') : '' }}</textarea>
+        <div class="form-text">Ovo je naziv stavke na listi. Pretraga kategorija ispod samo bira šifru, ne čuva stavku.</div>
+    </div>
+
     @include('dinamika.panel.partials.kategorije-fields', [
         'stavka_id' => $stavka_id,
         'stavka' => $stavka ?? null,
@@ -53,14 +64,6 @@
         'compact' => false,
         'canCreateKategorija' => $canCreateKategorija ?? false,
     ])
-
-    <div class="col-12">
-        <label for="{{ $stavka_id }}opis_radova" class="form-label">Opis radova</label>
-        <textarea class="form-control" 
-                  id="{{ $stavka_id }}opis_radova" 
-                  name="opis_radova" 
-                  rows="3"></textarea>
-    </div>
 
     <div class="col-12">
         <label for="{{ $stavka_id }}napomene" class="form-label">Napomena</label>
@@ -103,9 +106,10 @@
                id="{{ $stavka_id }}msp_id"
                name="msp_id"
                min="1"
-               placeholder="npr. 2"
+               autocomplete="off"
+               placeholder="prazno za ručni unos"
                value="{{ isset($stavka) ? ($stavka->msp_id ?? '') : '' }}">
-        <div class="form-text">Broj zadatka iz MS Project-a (kolona ID), ne šifra.</div>
+        <div class="form-text">Samo za uvoz iz MS Project-a. Za ručnu stavku ostavi prazno.</div>
     </div>
 
     <div class="col-md-3">

@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::table('dinamika_izvodjenjas', function (Blueprint $table) {
             if (!Schema::hasColumn('dinamika_izvodjenjas', 'wbs_kod')) {
-                $table->string('wbs_kod', 100)->nullable()->after('sifra_ugovaranja');
+                $table->string('wbs_kod', 100)->nullable();
             }
         });
     }

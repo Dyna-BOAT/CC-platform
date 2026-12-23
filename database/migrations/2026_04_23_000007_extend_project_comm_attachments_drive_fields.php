@@ -12,15 +12,15 @@ return new class extends Migration
 
         Schema::table('project_comm_attachments', function (Blueprint $table) {
             if (!Schema::hasColumn('project_comm_attachments', 'source')) {
-                $table->string('source', 20)->nullable()->after('message_id'); // local|drive|drive_pick
+                $table->string('source', 20)->nullable(); // local|drive|drive_pick
                 $table->index('source');
             }
             if (!Schema::hasColumn('project_comm_attachments', 'drive_file_id')) {
-                $table->string('drive_file_id', 128)->nullable()->after('source');
+                $table->string('drive_file_id', 128)->nullable();
                 $table->index('drive_file_id');
             }
             if (!Schema::hasColumn('project_comm_attachments', 'drive_folder_id')) {
-                $table->string('drive_folder_id', 128)->nullable()->after('drive_file_id');
+                $table->string('drive_folder_id', 128)->nullable();
                 $table->index('drive_folder_id');
             }
         });

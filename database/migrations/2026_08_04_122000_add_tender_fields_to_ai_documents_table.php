@@ -10,11 +10,11 @@ return new class extends Migration
     {
         Schema::table('ai_documents', function (Blueprint $table) {
             if (! Schema::hasColumn('ai_documents', 'tender_id')) {
-                $table->unsignedBigInteger('tender_id')->nullable()->after('project_id');
+                $table->unsignedBigInteger('tender_id')->nullable();
                 $table->index('tender_id', 'ai_docs_tender_id_idx');
             }
             if (! Schema::hasColumn('ai_documents', 'analiza_id')) {
-                $table->unsignedBigInteger('analiza_id')->nullable()->after('tender_id');
+                $table->unsignedBigInteger('analiza_id')->nullable();
                 $table->index('analiza_id', 'ai_docs_analiza_id_idx');
             }
         });

@@ -14,37 +14,37 @@ return new class extends Migration
 
         Schema::table('project_licna_kartas', function (Blueprint $table) {
             if (! Schema::hasColumn('project_licna_kartas', 'ud_ugovor_broj')) {
-                $table->string('ud_ugovor_broj', 500)->nullable()->after('op_lokacija');
+                $table->string('ud_ugovor_broj', 500)->nullable();
             }
             if (! Schema::hasColumn('project_licna_kartas', 'ud_datum_potpisivanja')) {
-                $table->date('ud_datum_potpisivanja')->nullable()->after('ud_ugovor_broj');
+                $table->date('ud_datum_potpisivanja')->nullable();
             }
             if (! Schema::hasColumn('project_licna_kartas', 'ud_predmet_ugovora')) {
-                $table->text('ud_predmet_ugovora')->nullable()->after('ud_datum_potpisivanja');
+                $table->text('ud_predmet_ugovora')->nullable();
             }
             if (! Schema::hasColumn('project_licna_kartas', 'ud_tip_ugovora')) {
-                $table->string('ud_tip_ugovora', 500)->nullable()->after('ud_predmet_ugovora');
+                $table->string('ud_tip_ugovora', 500)->nullable();
             }
             if (! Schema::hasColumn('project_licna_kartas', 'ud_ukupna_vrednost')) {
-                $table->text('ud_ukupna_vrednost')->nullable()->after('ud_tip_ugovora');
+                $table->text('ud_ukupna_vrednost')->nullable();
             }
             if (! Schema::hasColumn('project_licna_kartas', 'ud_avans')) {
-                $table->text('ud_avans')->nullable()->after('ud_ukupna_vrednost');
+                $table->text('ud_avans')->nullable();
             }
             if (! Schema::hasColumn('project_licna_kartas', 'ud_rok')) {
-                $table->text('ud_rok')->nullable()->after('ud_avans');
+                $table->text('ud_rok')->nullable();
             }
             if (! Schema::hasColumn('project_licna_kartas', 'ud_garantni_period')) {
-                $table->text('ud_garantni_period')->nullable()->after('ud_rok');
+                $table->text('ud_garantni_period')->nullable();
             }
             if (! Schema::hasColumn('project_licna_kartas', 'ud_ugovorne_kazne')) {
-                $table->text('ud_ugovorne_kazne')->nullable()->after('ud_garantni_period');
+                $table->text('ud_ugovorne_kazne')->nullable();
             }
             if (! Schema::hasColumn('project_licna_kartas', 'ud_garancija_za_avans')) {
-                $table->text('ud_garancija_za_avans')->nullable()->after('ud_ugovorne_kazne');
+                $table->text('ud_garancija_za_avans')->nullable();
             }
             if (! Schema::hasColumn('project_licna_kartas', 'ud_garancije')) {
-                $table->json('ud_garancije')->nullable()->after('ud_garancija_za_avans');
+                $table->json('ud_garancije')->nullable();
             }
         });
     }

@@ -9,9 +9,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('meeting_zapisnici', function (Blueprint $table) {
-            $table->string('manual_docx_path')->nullable()->after('audio_original_name');
-            $table->string('manual_docx_original_name')->nullable()->after('manual_docx_path');
-            $table->timestamp('manual_docx_uploaded_at')->nullable()->after('manual_docx_original_name');
+            $table->string('manual_docx_path')->nullable();
+            $table->string('manual_docx_original_name')->nullable();
+            $table->timestamp('manual_docx_uploaded_at')->nullable();
         });
     }
 

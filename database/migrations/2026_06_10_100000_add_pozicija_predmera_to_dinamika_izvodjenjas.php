@@ -14,7 +14,7 @@ return new class extends Migration
 
         Schema::table('dinamika_izvodjenjas', function (Blueprint $table) {
             if (!Schema::hasColumn('dinamika_izvodjenjas', 'pozicija_predmera')) {
-                $table->string('pozicija_predmera', 32)->nullable()->after('sifra_ugovaranja');
+                $table->string('pozicija_predmera', 32)->nullable();
             }
         });
     }

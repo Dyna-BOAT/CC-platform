@@ -327,19 +327,9 @@ class ProjectWeeklyReportDocxExporter
 
     private function addLogo(Cell $cell): void
     {
-        $configured = (string) config('weekly-report.logo_path', 'images/SC_logo_dva_reda.jpg');
-        $candidates = [
-            public_path($configured),
-            public_path('images/SC_logo_crna_slova.png'),
-            public_path('images/SC_logo_dva_reda.jpg'),
-        ];
-
-        foreach ($candidates as $path) {
-            if (is_string($path) && $path !== '' && is_file($path)) {
-                $cell->addImage($path, ['width' => 130, 'height' => 55]);
-
-                return;
-            }
+        $path = app(CompanyBrandService::class)->logoAbsolutePath();
+        if (is_file($path)) {
+            $cell->addImage($path, ['width' => 160, 'height' => 60]);
         }
     }
 

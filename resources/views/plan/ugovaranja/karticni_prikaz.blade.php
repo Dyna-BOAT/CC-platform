@@ -7,13 +7,13 @@
     <table id="planUgovaranjaTable" class="table table-bordered" style="margin-bottom: 0px !important;">
         <tr>
             <td style="width: 150px; text-align:center;" rowspan="3">
-                <img src="{{ asset('images/SC_logo_crna_slova.png') }}" alt="Logo" style="width:220px;">
-                <input type="hidden" name="logo" value="{{ asset('images/SC_logo_crna_slova.png') }}">
+                <img src="{{ $companyBrandLogo ?? asset('images/SC_logo_crna_slova.png') }}" alt="{{ $companyBrandName ?? 'Logo' }}" style="max-width:140px;max-height:72px;object-fit:contain;">
+                <input type="hidden" name="logo" value="{{ $companyBrandLogo ?? asset('images/SC_logo_crna_slova.png') }}">
                 <input type="hidden" name="project_name" value="{{ $project->name }}">
                 <input type="hidden" name="project_id" value="{{ $project->id }}">
                 <input type="hidden" name="verzija_br" value="{{ $maxVerzija }}">
             </td>
-            <td>STRUCTURA CONCEPT d.o.o. Beograd</td>
+            <td>{{ $companyBrandName ?? 'Structura Concept' }}</td>
         </tr>
         <tr>
             <td>PLAN UGOVARANJA</td>
@@ -150,7 +150,7 @@
         <form id="planMainForm" method="POST" action="{{ route('plan-ugovaranja.store') }}" enctype="multipart/form-data">
             @csrf
             {{-- Hidden fields required for export/template generation --}}
-            <input type="hidden" name="logo" value="{{ asset('images/SC_logo_crna_slova.png') }}">
+            <input type="hidden" name="logo" value="{{ $companyBrandLogo ?? asset('images/SC_logo_crna_slova.png') }}">
             <input type="hidden" name="project_name" value="{{ $project->name }}">
             <input type="hidden" name="project_id" value="{{ $project->id }}">
             <input type="hidden" name="verzija_br" value="{{ $maxVerzija }}">

@@ -64,7 +64,7 @@
         </div>
         @endforeach
     </div>
-    {{ $notifications->links('pagination.custom') }}
+    {!! $notifications->links('pagination.custom') !!}
     @else
     <div class="alert alert-info text-center shadow-sm rounded-3 mb-0">
         Nema obaveštenja poslatih drugim korisnicima.

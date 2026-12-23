@@ -7,10 +7,13 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration {
     public function up(): void
     {
+        if (Schema::hasColumn('ponuda_dokuments', 'tender_ponuda_id')) {
+            return;
+        }
+
         Schema::table('ponuda_dokuments', function (Blueprint $table) {
             $table->foreignId('tender_ponuda_id')
                 ->nullable()
-                ->after('tender_id')
                 ->constrained('tender_ponudas')
                 ->cascadeOnDelete();
         });

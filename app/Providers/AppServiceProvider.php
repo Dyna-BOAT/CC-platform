@@ -17,6 +17,7 @@ use App\Models\UgovorPodizvodjac;
 use App\Observers\PonudaDokumentObserver;
 use App\Observers\ProjectObserver;
 use App\Observers\ProjectAssistantCacheObserver;
+use App\Services\CompanyBrandService;
 use App\Services\Predmer\Contracts\PredmerAiEnrichmentAgent;
 use App\Services\Predmer\NullPredmerAiEnrichmentAgent;
 use App\Services\Predmer\OllamaPredmerAiEnrichmentAgent;
@@ -72,6 +73,8 @@ class AppServiceProvider extends ServiceProvider
 
             return $app->make(OllamaEmbeddingProvider::class);
         });
+
+        $this->app->singleton(CompanyBrandService::class);
 
         // Uvek file sesije (ne database) — i posle php artisan config:cache.
         config(['session.driver' => 'file']);
@@ -150,6 +153,14 @@ class AppServiceProvider extends ServiceProvider
             $name = (string) ($view->getName() ?? '');
             if (str_contains($name, 'exceptions-renderer') || str_contains($name, 'errors::')) {
                 return;
+            }
+
+            try {
+                $brand = app(CompanyBrandService::class);
+                $view->with('companyBrandName', $brand->displayName());
+                $view->with('companyBrandLogo', $brand->logoUrl());
+            } catch (\Throwable) {
+                // Layouts fall back to the Structura Concept logo.
             }
 
             try {

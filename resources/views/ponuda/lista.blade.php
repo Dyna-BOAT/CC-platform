@@ -146,7 +146,8 @@
     </form>
 </div>
 <div class="container-fluid mt-4 px-3">
-    <table class="table table-striped table-bordered align-middle">
+    <div class="ponuda-lista-scroll">
+    <table class="table table-striped table-bordered align-middle mb-0">
         <thead class="table-dark">
             <tr>
                 <th>Naziv ponuđača</th>
@@ -162,7 +163,6 @@
             </tr>
         </thead>
         <tbody>
-            {{ $ponude->links('pagination.custom') }}
             @foreach($ponude as $ponuda)
             <tr id="ponuda-red-{{ $ponuda->id }}">
                 <!-- <td>{{ $ponuda->id }}</td> -->
@@ -336,6 +336,8 @@
             @endforeach
         </tbody>
     </table>
+    </div>
+    {!! $ponude->links('pagination.custom') !!}
 </div>
 
 @if($ponude->isEmpty())
@@ -708,7 +710,10 @@
             const hasMultipleDocs = documents.length > 1;
 
             documents.forEach(function (doc) {
-                const fileId = doc.google_file_id || doc.path;
+                const fileId = doc.google_file_id || doc.path || '';
+                const openHref = String(fileId).indexOf('local:') === 0
+                    ? ('/analiza-ponuda/anotacija/' + encodeURIComponent(doc.id) + '/preview')
+                    : ('https://drive.google.com/file/d/' + encodeURIComponent(fileId) + '/view');
                 const partnerLabel = (doc.poslovni_partner && doc.poslovni_partner.naziv)
                     ? doc.poslovni_partner.naziv
                     : (doc.poslovni_partner_name || '—');
@@ -720,7 +725,7 @@
                 <tr>
                     <td>${escHtml(doc.filename)}</td>
                     <td>${escHtml(partnerLabel)}</td>
-                    <td><a href="https://drive.google.com/file/d/${escHtml(fileId)}/view" target="_blank" class="btn btn-sm btn-outline-secondary">Otvori</a></td>
+                    <td><a href="${escHtml(openHref)}" target="_blank" class="btn btn-sm btn-outline-secondary">Otvori</a></td>
                     <td>
                         <div class="d-flex flex-wrap gap-1">
                             <button type="button"
@@ -1337,12 +1342,36 @@
     });
 </script>
 <style>
-    th,
-    td {
-        padding: 0 !important;
-        white-space: wrap;
-        min-width: 100px;
-        max-width: 200px;
+    .ponuda-lista-scroll {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: auto;
+    }
+    .ponuda-lista-scroll th,
+    .ponuda-lista-scroll td {
+        padding: 0.35rem !important;
+        white-space: normal;
+        min-width: 7rem;
+        max-width: 14rem;
+        vertical-align: middle;
+    }
+    /* Keep row actions on screen; the page clips horizontal overflow. */
+    .ponuda-lista-scroll th:last-child,
+    .ponuda-lista-scroll td:last-child {
+        position: sticky;
+        right: 0;
+        z-index: 2;
+        min-width: 12rem;
+        max-width: 14rem;
+        background: #fff;
+        box-shadow: -6px 0 8px rgba(0, 0, 0, 0.06);
+    }
+    .ponuda-lista-scroll thead th:last-child {
+        z-index: 3;
+        background: #212529;
+    }
+    .ponuda-lista-scroll td:last-child .btn {
+        margin: 0 0.15rem 0.15rem 0;
     }
 </style>
 @endsection

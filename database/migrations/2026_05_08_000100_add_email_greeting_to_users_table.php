@@ -9,7 +9,7 @@ return new class extends Migration {
     {
         Schema::table('users', function (Blueprint $table) {
             // "S postovanjem," ili slicno - ide na pocetku potpisa, iznad logo-a
-            $table->string('email_greeting', 255)->nullable()->after('email_signature');
+            $table->string('email_greeting', 255)->nullable();
         });
     }
 

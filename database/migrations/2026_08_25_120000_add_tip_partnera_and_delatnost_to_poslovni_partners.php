@@ -18,7 +18,7 @@ return new class extends Migration
 
             if ($addingTipPartnera) {
                 if (Schema::hasColumn('poslovni_partners', 'tip')) {
-                    $table->json('tip_partnera')->nullable()->after('tip');
+                    $table->json('tip_partnera')->nullable();
                 } else {
                     $table->json('tip_partnera')->nullable();
                 }
@@ -26,9 +26,9 @@ return new class extends Migration
 
             if (! Schema::hasColumn('poslovni_partners', 'delatnost')) {
                 if ($addingTipPartnera || Schema::hasColumn('poslovni_partners', 'tip_partnera')) {
-                    $table->json('delatnost')->nullable()->after('tip_partnera');
+                    $table->json('delatnost')->nullable();
                 } elseif (Schema::hasColumn('poslovni_partners', 'tip')) {
-                    $table->json('delatnost')->nullable()->after('tip');
+                    $table->json('delatnost')->nullable();
                 } else {
                     $table->json('delatnost')->nullable();
                 }

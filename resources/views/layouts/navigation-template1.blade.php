@@ -1,7 +1,7 @@
 @auth
 <nav class="navbar navbar-expand-lg border-bottom bg-light px-3 py-2" aria-label="{{ __('menu.main_navigation') }}">
     <a class="navbar-brand d-flex align-items-center" href="{{ route('dashboard') }}">
-        <img src="{{ asset('images/SC_logo_crna_slova.png') }}" alt="Structura Concept" style="height:54px;">
+        <x-company-logo style="height:54px;" />
     </a>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#templateOneNavigation"
             aria-controls="templateOneNavigation" aria-expanded="false" aria-label="{{ __('menu.open_navigation') }}">

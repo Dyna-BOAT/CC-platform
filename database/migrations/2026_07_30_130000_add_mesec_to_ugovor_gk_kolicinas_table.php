@@ -14,7 +14,7 @@ return new class extends Migration
 
         if (! Schema::hasColumn('ugovor_gk_kolicinas', 'mesec')) {
             Schema::table('ugovor_gk_kolicinas', function (Blueprint $table) {
-                $table->string('mesec', 7)->nullable()->after('ugovor_podizvodjac_id');
+                $table->string('mesec', 7)->nullable();
             });
         }
     }

@@ -14,10 +14,10 @@ return new class extends Migration
     {
         Schema::table('plan_ugovaranja_files', function (Blueprint $table) {
             if (!Schema::hasColumn('plan_ugovaranja_files', 'value')) {
-                $table->decimal('value', 15, 2)->nullable()->after('google_file_id');
+                $table->decimal('value', 15, 2)->nullable();
             }
             if (!Schema::hasColumn('plan_ugovaranja_files', 'currency')) {
-                $table->string('currency', 10)->nullable()->after('value');
+                $table->string('currency', 10)->nullable();
             }
         });
     }

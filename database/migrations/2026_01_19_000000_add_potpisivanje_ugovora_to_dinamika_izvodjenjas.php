@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('dinamika_izvodjenjas', function (Blueprint $table) {
-            $table->date('potpisivanje_ugovora')->nullable()->after('kraj_ir');
+            $table->date('potpisivanje_ugovora')->nullable();
         });
     }
 

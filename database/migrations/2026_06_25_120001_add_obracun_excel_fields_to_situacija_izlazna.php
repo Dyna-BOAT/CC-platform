@@ -14,10 +14,10 @@ return new class extends Migration
 
         Schema::table('situacija_izlazna', function (Blueprint $table) {
             if (! Schema::hasColumn('situacija_izlazna', 'vrednost_izvor')) {
-                $table->string('vrednost_izvor', 20)->nullable()->after('vrednost');
+                $table->string('vrednost_izvor', 20)->nullable();
             }
             if (! Schema::hasColumn('situacija_izlazna', 'obracun_excel_drive_path')) {
-                $table->string('obracun_excel_drive_path', 500)->nullable()->after('obracun_json');
+                $table->string('obracun_excel_drive_path', 500)->nullable();
             }
         });
     }

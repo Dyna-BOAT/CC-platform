@@ -4,7 +4,7 @@
                 <div class="col-md-12 text-center float-left mb-0-auto">
                     <h1 class="mb-1"></h1>
                      <a class="navbar-brand" href="{{ url('/') }}">
-                        <img src="{{ asset('images/SC_logo_crna_slova.png') }}" alt="Logo" style="height: 150px;">
+                        <x-company-logo style="height: 150px;" />
                     </a>
                     <p class="mb-12 text-[#706f6c] dark:text-[#A1A09A]" style="font-size: 25px;">"Creativity is nothing but the way to solve new problems."<br /> - Diana Santos</p>
                 </div>

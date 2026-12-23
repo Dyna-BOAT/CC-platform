@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Services\CompanyBrandService;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\WithDrawings;
 use Maatwebsite\Excel\Concerns\WithStyles;
@@ -41,7 +42,14 @@ class IzabraniIzvodjaciExport implements FromArray, WithDrawings, WithStyles, Wi
         $drawing = new Drawing();
         $drawing->setName('Logo');
         $drawing->setDescription('Logo');
-        $drawing->setPath(public_path('images/SC_logo_dva_reda.jpg'));
+        $path = is_string($this->logo) && is_file($this->logo)
+            ? $this->logo
+            : app(CompanyBrandService::class)->logoAbsolutePath();
+        if (! is_file($path)) {
+            return [];
+        }
+
+        $drawing->setPath($path);
         $drawing->setHeight(35);
         $drawing->setCoordinates('A1');
         $drawing->setOffsetX(1);
@@ -72,7 +80,7 @@ class IzabraniIzvodjaciExport implements FromArray, WithDrawings, WithStyles, Wi
                 $sheet->mergeCells('B2:C2');
                 $sheet->mergeCells('B3:C3');
 
-                $sheet->setCellValue('B1', 'STRUCTURA CONCEPT d.o.o. Beograd – Generalni izvođač');
+                $sheet->setCellValue('B1', app(CompanyBrandService::class)->displayName());
                 $sheet->setCellValue('B2', 'LISTA PODIZVOĐAČA');
                 $sheet->setCellValue('B3', 'PROJEKAT: ' . ($this->naziv_projekta ?? 'Naziv projekta nije prosleđen'));
 

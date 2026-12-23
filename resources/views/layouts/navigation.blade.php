@@ -9,7 +9,7 @@
     <div :class="{'block': open, 'hidden': ! open}" class="hidden sm:hidden" style="padding-left:50px;">
         <div class="space-y-1 flex">
             <a class="navbar-brand" href="{{ url('/') }}">
-                <img src="{{ asset('images/SC_logo_crna_slova.png') }}" alt="Logo" style="height: 95px;">
+                <x-company-logo style="height: 95px;" />
             </a>
             @if(Auth::user())
             <x-responsive-nav-link

@@ -10,10 +10,10 @@ return new class extends Migration
     {
         Schema::table('lista_ponudas', function (Blueprint $table) {
             if (! Schema::hasColumn('lista_ponudas', 'email_subject')) {
-                $table->string('email_subject', 500)->nullable()->after('email_error');
+                $table->string('email_subject', 500)->nullable();
             }
             if (! Schema::hasColumn('lista_ponudas', 'email_body')) {
-                $table->longText('email_body')->nullable()->after('email_subject');
+                $table->longText('email_body')->nullable();
             }
         });
     }

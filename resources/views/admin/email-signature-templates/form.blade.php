@@ -6,7 +6,7 @@
     $isEdit = $template->exists ?? false;
     $headerUrl = $isEdit ? $template->headerImageUrl() : null;
     $footerUrl = $isEdit ? $template->footerImageUrl() : null;
-    $defaultCompanyName = 'STRUCTURA CONCEPT doo';
+    $defaultCompanyName = $companyBrandName ?? 'Structura Concept';
     $defaultCompanyAddress = 'Južni bulevar 84, 11000 Belgrade';
     $defaultCompanyWebsite = 'www.structuraconcept.com';
 @endphp
@@ -108,7 +108,7 @@
             <label class="form-label fw-semibold">Naslov mesečnog teksta</label>
             <input type="text" name="body_title" class="form-control"
                 value="{{ old('body_title', $template->body_title) }}"
-                placeholder="npr. STRUCTURA CONCEPT supports the HUGS Foundation">
+                placeholder="npr. naslov mesečne poruke">
         </div>
 
         <div class="mb-3">

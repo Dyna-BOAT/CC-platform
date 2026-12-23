@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Services\CompanyBrandService;
 use Maatwebsite\Excel\Concerns\Exportable;
 use Maatwebsite\Excel\Concerns\WithDrawings;
 use Maatwebsite\Excel\Concerns\WithEvents;
@@ -85,7 +86,9 @@ class PlanPodugovaranjaExport implements WithDrawings, WithStyles, WithEvents
 
     public function drawings()
     {
-        $path = $this->logo ?: public_path('images/SC_logo_dva_reda.jpg');
+        $path = is_string($this->logo) && is_file($this->logo)
+            ? $this->logo
+            : app(CompanyBrandService::class)->logoAbsolutePath();
         if (!is_file($path)) {
             return [];
         }
@@ -127,7 +130,7 @@ class PlanPodugovaranjaExport implements WithDrawings, WithStyles, WithEvents
                 $sheet->mergeCells('B2:' . $lastCol . '2');
                 $sheet->mergeCells('B3:' . $lastCol . '3');
 
-                $sheet->setCellValue('B1', 'STRUCTURA CONCEPT d.o.o. Beograd – Generalni izvođač');
+                $sheet->setCellValue('B1', app(CompanyBrandService::class)->displayName());
                 $sheet->setCellValue('B2', $this->documentTitle);
                 $sheet->setCellValue('B3', 'PROJEKAT: ' . ($this->nazivProjekta ?: '—'));
 

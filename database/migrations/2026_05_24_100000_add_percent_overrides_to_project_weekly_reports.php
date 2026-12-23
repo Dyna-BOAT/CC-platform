@@ -13,7 +13,7 @@ return new class extends Migration {
 
         Schema::table('project_weekly_reports', function (Blueprint $table) {
             if (! Schema::hasColumn('project_weekly_reports', 'percent_overrides')) {
-                $table->json('percent_overrides')->nullable()->after('plan_naredne_nedelje');
+                $table->json('percent_overrides')->nullable();
             }
         });
     }

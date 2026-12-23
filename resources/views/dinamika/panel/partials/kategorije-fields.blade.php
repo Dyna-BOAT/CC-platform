@@ -15,11 +15,12 @@
            id="{{ $stavka_id }}kategorija_search"
            data-prefix="{{ $stavka_id }}"
            autocomplete="off"
+           @if(($stavka_id ?? '') === 'new_') name="kategorija_q" @endif
            placeholder="Unesite šifru ili naziv (grupa, vrsta, pozicija, podpozicija)...">
     <ul id="{{ $stavka_id }}kategorija_results"
         class="list-group position-absolute mt-1 w-100 dinamika-kategorija-results"
         style="z-index: 1080; max-height: 280px; overflow-y: auto;"></ul>
-    <div class="form-text">Izaberite rezultat da se automatski popune kategorije ispod.</div>
+    <div class="form-text">Bira šifru kategorije. Naziv stavke se upisuje u Opis radova, pa Sačuvaj.</div>
     @if($canCreateKategorija)
         <button type="button"
                 class="btn btn-link btn-sm px-0 dinamika-nova-kategorija-toggle"
@@ -67,11 +68,17 @@
             name="grupa_radova_id"
             data-din-prefix="{{ $stavka_id }}"
             required>
+        @php
+            $selectedGrupaId = ($stavka && $stavka->grupa_radova_id) ? (int) $stavka->grupa_radova_id : null;
+            if (($stavka_id ?? '') === 'new_' && old('dinamika_form') === 'add' && old('grupa_radova_id')) {
+                $selectedGrupaId = (int) old('grupa_radova_id');
+            }
+        @endphp
         <option value="">Izaberi grupu...</option>
         @foreach($grupe as $grupa)
             <option value="{{ $grupa->id }}"
                     data-sifra="{{ $grupa->sifra }}"
-                    @selected($stavka && (int) $stavka->grupa_radova_id === (int) $grupa->id)>
+                    @selected($selectedGrupaId !== null && $selectedGrupaId === (int) $grupa->id)>
                 {{ $grupa->sifra }} - {{ $grupa->naziv }}
             </option>
         @endforeach

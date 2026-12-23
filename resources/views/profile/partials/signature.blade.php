@@ -13,7 +13,7 @@
             <li><strong>Pozdrav</strong> — vi birate na svom nalogu (npr. <em>S poštovanjem,</em> ili <em>Srdačan pozdrav,</em>)</li>
             <li>Logo firme (iz aktivnog šablona)</li>
             <li><strong>Vaš red:</strong> ime i prezime · titula · email <span class="text-muted">(telefon ispod, ako je unet)</span></li>
-            <li><strong>Firma:</strong> naziv · vaša adresa (država kancelarije) · sajt</li>
+            <li><strong>Firma:</strong> naziv i logo firme · vaša adresa (država kancelarije) · sajt. Naziv i logo prate izgled sačuvan za firmu.</li>
             <li>Mesečni naslov, tekst i donja slika (iz aktivnog šablona — menja Dizajner / admin)</li>
         </ol>
     </div>

@@ -1,9 +1,7 @@
-')
 <div class="modal fade" id="finalnaPonudaModal" tabindex="-1" aria-labelledby="finalnaPonudaModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-xl">
-        <form action="{{ route('ponude.setFinal') }}" method="POST" class="modal-content">
-            @csrf
-            <input type="hidden" name="finalna_ponuda_id" id="finalnaPonudaId">
+        <div class="modal-content">
+            <input type="hidden" id="finalnaPonudaId">
             <div class="modal-header">
                 <h5 class="modal-title" id="finalnaPonudaModalLabel">Dokumenti ponude</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -14,6 +12,6 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">Zatvori</button>
             </div>
-        </form>
+        </div>
     </div>
 </div>

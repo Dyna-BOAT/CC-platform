@@ -181,13 +181,28 @@ class PonudaDokument extends Model
         return (int) ($this->user_id ?? 0) === (int) $user->id;
     }
 
+    public function storedFileOpenUrl(?string $fileId, string $izvor = 'original'): ?string
+    {
+        if (! filled($fileId)) {
+            return null;
+        }
+
+        if (str_starts_with((string) $fileId, 'local:')) {
+            $query = $izvor !== 'original' ? '?izvor='.$izvor : '';
+
+            return url('/analiza-ponuda/anotacija/'.$this->id.'/preview'.$query);
+        }
+
+        return 'https://drive.google.com/file/d/'.$fileId.'/view?usp=sharing';
+    }
+
     public function saglasnostOpenUrl(): ?string
     {
         if (! $this->hasSaglasnost()) {
             return null;
         }
 
-        return 'https://drive.google.com/open?id='.$this->saglasnost_google_file_id;
+        return $this->storedFileOpenUrl($this->saglasnost_google_file_id, 'saglasnost');
     }
 
     public function saglasnostPreviewUrl(): ?string

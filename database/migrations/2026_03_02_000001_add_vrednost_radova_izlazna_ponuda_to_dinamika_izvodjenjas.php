@@ -16,7 +16,7 @@ return new class extends Migration
         if (Schema::hasTable('dinamika_izvodjenjas')) {
             Schema::table('dinamika_izvodjenjas', function (Blueprint $table) {
                 if (!Schema::hasColumn('dinamika_izvodjenjas', 'vrednost_radova_izlazna_ponuda')) {
-                    $table->decimal('vrednost_radova_izlazna_ponuda', 15, 2)->nullable()->after('planirana_vrednost_radova');
+                    $table->decimal('vrednost_radova_izlazna_ponuda', 15, 2)->nullable();
                 }
             });
         }

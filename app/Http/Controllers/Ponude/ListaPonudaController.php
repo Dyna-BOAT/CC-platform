@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Ponude;
 
 use App\Http\Adapter\TenderStorage;
 use App\Http\Controllers\Controller;
+use App\Models\DinamikaIzvodjenja;
 use App\Models\Kategorije\GrupaRadova;
 use App\Models\ListaPonuda;
 use App\Models\ListaPonudaMaterijal;
@@ -141,6 +142,17 @@ class ListaPonudaController extends Controller
         }
 
         [$mailboxUser, $viewedAsAdmin] = $access;
+
+        $mockReply = $this->storedMockReply($ponuda);
+        if ($mockReply !== null) {
+            return response()->json([
+                'replies' => [$mockReply],
+                'count' => 1,
+                'subject' => $ponuda->email_subject,
+                'viewed_as_admin' => $viewedAsAdmin,
+                'mailbox_owner' => $viewedAsAdmin ? $mailboxUser->name : null,
+            ]);
+        }
 
         if (
             ! in_array($ponuda->email_status, [
@@ -1324,9 +1336,100 @@ class ListaPonudaController extends Controller
         $project = $data['project'] ?? null;
         $projectId = (int) ($project?->id ?? $request->input('project_id', 0));
 
+        $fromQuery = $request->filled('dinamika_ids');
+        $dinamikaRows = $project
+            ? $this->dinamikaRowsForProjectUpit($request, $project)
+            : collect();
+        if ($dinamikaRows->isEmpty() && $project) {
+            $dinamikaRows = $this->latestDinamikaRowsForNewUpit($project, (int) $tenderId);
+        }
+        $fromDinamika = $this->prefillUpitFromDinamika($dinamikaRows);
+
         return view('ponuda.sendUpit', array_merge($data, [
-            'prefillMaterijali' => $this->prefillMaterijaliFromPlan($request, $projectId),
+            'project' => $project,
+            'prefillMaterijali' => $dinamikaRows->isNotEmpty()
+                ? []
+                : $this->prefillMaterijaliFromPlan($request, $projectId),
+            'prefillRad' => $dinamikaRows->isNotEmpty(),
+            'prefillEmailBody' => $fromDinamika['body'],
+            'prefillGrupa' => $fromDinamika['grupa'],
+            'prefillDinamikaRadovi' => $fromDinamika['nazivi'],
+            'prefillDinamikaIds' => $dinamikaRows->pluck('id')->map(fn ($id) => (int) $id)->all(),
+            'prefillFromPreviousUpit' => ! $fromQuery && $dinamikaRows->isNotEmpty(),
         ]));
+    }
+
+    /**
+     * Stavke iz poslednjeg upita na ovom tenderu, da „Novi upit“ ponovi isti mail.
+     *
+     * @return \Illuminate\Support\Collection<int, DinamikaIzvodjenja>
+     */
+    private function latestDinamikaRowsForNewUpit(Project $project, int $tenderId)
+    {
+        $lista = ListaPonuda::query()
+            ->where('tender_id', $tenderId)
+            ->where('project_id', $project->id)
+            ->orderByDesc('id')
+            ->first();
+        if (! $lista) {
+            return collect();
+        }
+
+        $ids = [];
+        foreach (is_array($lista->email_recipients) ? $lista->email_recipients : [] as $row) {
+            if (! is_array($row) || ! is_array($row['dinamika_ids'] ?? null)) {
+                continue;
+            }
+            $ids = array_values(array_unique(array_filter(array_map('intval', $row['dinamika_ids']))));
+            if ($ids !== []) {
+                break;
+            }
+        }
+
+        if ($ids === []) {
+            $names = $this->workNamesFromUpitBody((string) $lista->email_body);
+            if ($names === []) {
+                return collect();
+            }
+
+            return DinamikaIzvodjenja::query()
+                ->where('project_id', $project->id)
+                ->orderByDesc('verzija_br')
+                ->orderByDesc('id')
+                ->get()
+                ->filter(function ($row) use ($names) {
+                    $opis = trim((string) $row->opis_radova);
+
+                    return $opis !== '' && in_array($opis, $names, true);
+                })
+                ->unique(fn ($row) => trim((string) $row->opis_radova))
+                ->sortBy('id')
+                ->values();
+        }
+
+        return DinamikaIzvodjenja::query()
+            ->where('project_id', $project->id)
+            ->whereIn('id', $ids)
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function workNamesFromUpitBody(string $body): array
+    {
+        $names = [];
+        if (preg_match_all('/<li>(.*?)<\/li>/su', $body, $matches)) {
+            foreach ($matches[1] as $item) {
+                $name = trim(html_entity_decode(strip_tags($item), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                if ($name !== '') {
+                    $names[] = $name;
+                }
+            }
+        }
+
+        return array_values(array_unique($names));
     }
 
     /**
@@ -1947,17 +2050,221 @@ class ListaPonudaController extends Controller
     public function sendUpitForProject(Request $request, $projectId)
     {
         $project = Project::findOrFail($projectId);
+        $dinamikaRows = $this->dinamikaRowsForProjectUpit($request, $project);
+
         if (! $project->tender_id) {
-            abort(404, 'Ovaj projekat nema povezan tender za slanje upita.');
+            $project = $this->prepareProjectTenderFromDinamika($project);
         }
+
+        $fromDinamika = $this->prefillUpitFromDinamika($dinamikaRows);
 
         return view('ponuda.sendUpit', array_merge(
             $this->sendUpitViewData((int) $project->tender_id, $project),
             [
                 'project' => $project,
-                'prefillMaterijali' => $this->prefillMaterijaliFromPlan($request, (int) $project->id),
+                'prefillMaterijali' => $dinamikaRows->isEmpty()
+                    ? $this->prefillMaterijaliFromPlan($request, (int) $project->id)
+                    : [],
+                'prefillRad' => $dinamikaRows->isNotEmpty(),
+                'prefillEmailBody' => $fromDinamika['body'],
+                'prefillGrupa' => $fromDinamika['grupa'],
+                'prefillDinamikaRadovi' => $fromDinamika['nazivi'],
+                'prefillDinamikaIds' => $dinamikaRows->pluck('id')->map(fn ($id) => (int) $id)->all(),
             ]
         ));
+    }
+
+    /**
+     * Project that never went through a tender gets a tender record so the
+     * existing offer-inquiry form can be used. Marked nacin_tenderisanja=priprema.
+     */
+    private function prepareProjectTenderFromDinamika(Project $project): Project
+    {
+        $tender = Tender::create([
+            'created_by' => auth()->id(),
+            'name' => $project->name,
+            'zavodni_broj' => $project->zavodni_broj,
+            'investitor' => filled($project->investitor) ? $project->investitor : '—',
+            'projektant' => filled($project->projektant) ? $project->projektant : '—',
+            'drzava' => $project->drzava,
+            'grad' => $project->grad,
+            'adresa' => $project->adresa,
+            'nacin_tenderisanja' => 'priprema',
+            'napomena' => 'Priprema upita za ponudu iz dinamike. Projekat nije prošao kroz tender.',
+            'status' => 'Aktivan',
+            'sektor' => 'Tehnicka priprema',
+            'sektori' => ['Tehnicka priprema'],
+            'rok_za_predaju' => now()->addDays(14),
+        ]);
+
+        $project->forceFill(['tender_id' => $tender->id])->save();
+
+        return $project->fresh();
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, DinamikaIzvodjenja>
+     */
+    private function dinamikaRowsForProjectUpit(Request $request, Project $project)
+    {
+        $raw = $request->query('dinamika_ids', []);
+        if (is_string($raw)) {
+            $raw = preg_split('/[,\s]+/', $raw, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        }
+        $ids = collect((array) $raw)
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn ($id) => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($ids === []) {
+            return collect();
+        }
+
+        return DinamikaIzvodjenja::query()
+            ->where('project_id', $project->id)
+            ->whereIn('id', $ids)
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, DinamikaIzvodjenja>  $rows
+     * @return array{body: ?string, grupa: ?GrupaRadova, nazivi: list<string>}
+     */
+    private function prefillUpitFromDinamika($rows): array
+    {
+        if ($rows->isEmpty()) {
+            return ['body' => null, 'grupa' => null, 'nazivi' => []];
+        }
+
+        $nazivi = $rows
+            ->map(fn ($row) => trim((string) $row->opis_radova))
+            ->filter(fn ($naziv) => $naziv !== '')
+            ->values()
+            ->all();
+
+        $items = collect($nazivi)
+            ->map(fn ($naziv) => '<li>'.e($naziv).'</li>')
+            ->implode('');
+        $body = '<p>Poštovani,</p><p>Molimo ponudu za sledeće radove:</p><ul>'.$items.'</ul>';
+
+        $grupaIds = $rows->pluck('grupa_radova_id')->filter()->unique()->values();
+        $grupa = $grupaIds->count() === 1
+            ? GrupaRadova::query()->find($grupaIds->first())
+            : null;
+
+        return ['body' => $body, 'grupa' => $grupa, 'nazivi' => $nazivi];
+    }
+
+    /**
+     * After the user picks a partner on the send form, store a fictional reply.
+     * No Gmail message is sent.
+     */
+    private function attachMockReplyForChosenPartner(ListaPonuda $lista, Request $request, PoslovniPartner $partner): bool
+    {
+        $ids = collect((array) $request->input('dinamika_ids', []))
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn ($id) => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+        if ($ids === []) {
+            return false;
+        }
+
+        $projectId = (int) ($request->input('project_id') ?: $lista->project_id);
+        $rows = DinamikaIzvodjenja::query()
+            ->where('project_id', $projectId)
+            ->whereIn('id', $ids)
+            ->orderBy('id')
+            ->get();
+        if ($rows->isEmpty()) {
+            return false;
+        }
+
+        $nazivi = $rows
+            ->map(fn ($row) => trim((string) $row->opis_radova))
+            ->filter(fn ($naziv) => $naziv !== '')
+            ->values();
+        $unit = 185000;
+        $total = $unit * max(1, $nazivi->count());
+        $money = fn (int $amount) => number_format($amount, 2, ',', '.').' RSD';
+        $odgovor = "Poštovani,\n\n"
+            ."šaljemo fiktivnu ponudu. Mail nije poslat.\n\n"
+            .$nazivi->map(fn ($naziv) => '- '.$naziv.' — '.$money($unit))->implode("\n")
+            ."\n\nUkupno: ".$money($total)."\n"
+            ."Rok izvođenja: 10 radnih dana.\n\n"
+            .'S poštovanjem,'."\n".$partner->naziv;
+
+        $email = filled($partner->email) ? (string) $partner->email : 'mock@lokalno.test';
+        $sentAt = now();
+        $subject = filled($lista->email_subject) ? (string) $lista->email_subject : 'Upit za ponudu';
+        $recipients = is_array($lista->email_recipients) ? $lista->email_recipients : [];
+        if ($recipients === [] || ! is_array($recipients[0] ?? null)) {
+            $recipients = [[
+                'id' => $partner->id,
+                'naziv' => $partner->naziv,
+                'selected_emails' => [$email],
+                'primary' => $email,
+                'actual_to' => $email,
+            ]];
+        }
+        $recipients[0]['send_status'] = 'sent';
+        $recipients[0]['sent_at'] = $sentAt->format('d.m.Y H:i');
+        $recipients[0]['actual_to'] = $recipients[0]['actual_to'] ?? $email;
+        $recipients[0]['mock'] = true;
+        $recipients[0]['dinamika_ids'] = $ids;
+        $recipients[0]['mock_reply'] = [
+            'id' => 'mock-'.$lista->id.'-'.$sentAt->timestamp,
+            'thread_id' => 'mock-thread-'.$lista->id,
+            'from' => $partner->naziv.' <'.$email.'>',
+            'date' => $sentAt->format('d.m.Y H:i'),
+            'subject' => 'Re: '.$subject,
+            'body' => $odgovor,
+            'is_outgoing' => false,
+            'timestamp' => $sentAt->timestamp,
+            'attachments' => [],
+            'suggest_offer_update' => false,
+            'gmail_url' => '',
+            'conversation_number' => 1,
+            'reply_number' => 1,
+            'reply_count' => 1,
+        ];
+
+        $lista->fill([
+            'email_status' => ListaPonuda::EMAIL_STATUS_POSLATO,
+            'email_sent_at' => $sentAt,
+            'emails_sent_count' => 1,
+            'email_error' => null,
+            'odgovor_tekst' => $odgovor,
+            'vrednost_radova' => $total,
+            'valuta_placanja' => $lista->valuta_placanja ?: 'RSD',
+            'datum_ponude' => $sentAt->toDateString(),
+            'poslovni_partner_name' => $partner->naziv,
+            'email_recipients' => $recipients,
+        ]);
+        $lista->save();
+
+        return true;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function storedMockReply(ListaPonuda $ponuda): ?array
+    {
+        $rows = is_array($ponuda->email_recipients) ? $ponuda->email_recipients : [];
+        foreach ($rows as $row) {
+            if (! is_array($row) || empty($row['mock']) || ! is_array($row['mock_reply'] ?? null)) {
+                continue;
+            }
+
+            return $row['mock_reply'];
+        }
+
+        return null;
     }
 
     /**
@@ -2002,6 +2309,140 @@ class ListaPonudaController extends Controller
 
         return $out;
     }
+
+    /**
+     * Local work does not call Gmail or Drive. Each selected firm gets its own offer row.
+     */
+    private function saveLocalUpitiOneFirmEach(
+        Request $request,
+        int $tenderId,
+        array $partnerIds,
+        array $grupaIds,
+        array $vrstaIds,
+        array $pozicijaIds,
+        array $materijalNazivi,
+        bool $isMaterijalTip,
+        string $emailSubject,
+    ) {
+        $resendListaId = (int) $request->input('lista_ponuda_id', 0);
+        $partnerEmailsData = (array) $request->input('partner_emails', []);
+        $primaryEmailsData = (array) $request->input('partner_primary_email', []);
+
+        if ($resendListaId > 0) {
+            $lista = ListaPonuda::query()
+                ->where('id', $resendListaId)
+                ->where('tender_id', $tenderId)
+                ->first();
+            if (! $lista) {
+                return back()->with('error', 'Upit za ponovno slanje nije pronađen.')->withInput();
+            }
+            if (! $this->canResendLista(Auth::user(), $lista)) {
+                abort(403, 'Nemate dozvolu za ponovno slanje ovog upita.');
+            }
+
+            $partnerId = (int) ($lista->poslovni_partner_id ?: ($partnerIds[0] ?? 0));
+            $partner = $partnerId > 0 ? PoslovniPartner::query()->find($partnerId) : null;
+            $this->fillLocalOneFirmLista($lista, $request, $partner, $grupaIds, $materijalNazivi, $isMaterijalTip, $emailSubject, $partnerEmailsData, $primaryEmailsData);
+            $this->syncLocalOneFirmRelations($lista, $request, $grupaIds, $vrstaIds, $pozicijaIds);
+
+            return redirect()
+                ->route('lista-upita-ponuda', $tenderId)
+                ->with('success', 'Ponuda je sačuvana lokalno za '.($partner?->naziv ?? 'izabranu firmu').'.');
+        }
+
+        $partnerIds = array_values(array_unique(array_filter(array_map('intval', $partnerIds))));
+        if ($partnerIds === []) {
+            return back()->with('error', 'Izaberite jednu firmu.')->withInput();
+        }
+
+        $saved = 0;
+        foreach ($partnerIds as $partnerId) {
+            $partner = PoslovniPartner::query()->find($partnerId);
+            if (! $partner) {
+                continue;
+            }
+
+            $lista = new ListaPonuda([
+                'tender_id' => $tenderId,
+                'project_id' => $this->resolveListaProjectId($tenderId, $request->input('project_id')),
+                'user_id' => $request->input('user_id') ?: Auth::id(),
+            ]);
+            $this->fillLocalOneFirmLista($lista, $request, $partner, $grupaIds, $materijalNazivi, $isMaterijalTip, $emailSubject, $partnerEmailsData, $primaryEmailsData);
+            $this->syncLocalOneFirmRelations($lista, $request, $grupaIds, $vrstaIds, $pozicijaIds);
+            $this->attachMockReplyForChosenPartner($lista, $request, $partner);
+            $saved++;
+        }
+
+        if ($saved === 0) {
+            return back()->with('error', 'Izaberite jednu firmu.')->withInput();
+        }
+
+        $mocked = $request->filled('dinamika_ids');
+
+        return redirect()
+            ->route('lista-upita-ponuda', $tenderId)
+            ->with('success', $mocked
+                ? 'Upit je označen kao poslat izabranom partneru. Mail nije otišao. Fiktivni odgovor je na listi — Prikaži odgovore.'
+                : ($saved === 1
+                    ? 'Ponuda je sačuvana lokalno za jednu firmu.'
+                    : 'Sačuvano lokalno: '.$saved.' ponuda, svaka za jednu firmu.'));
+    }
+
+    private function fillLocalOneFirmLista(
+        ListaPonuda $lista,
+        Request $request,
+        ?PoslovniPartner $partner,
+        array $grupaIds,
+        array $materijalNazivi,
+        bool $isMaterijalTip,
+        string $emailSubject,
+        array $partnerEmailsData,
+        array $primaryEmailsData,
+    ): void {
+        $partnerId = (int) ($partner?->id ?? 0);
+        $lista->fill([
+            'project_id' => $request->input('project_id') ?: $lista->project_id,
+            'poslovni_partner_id' => $partnerId > 0 ? $partnerId : $lista->poslovni_partner_id,
+            'naziv_ponudjaca' => $partner?->naziv ?? $lista->naziv_ponudjaca,
+            'grupa_radova' => ($isMaterijalTip && $grupaIds === [] && $materijalNazivi !== [])
+                ? $materijalNazivi[0]
+                : (isset($grupaIds[0]) ? GrupaRadova::find($grupaIds[0])?->naziv : $lista->grupa_radova),
+            'grupa_radova_id' => $grupaIds[0] ?? $lista->grupa_radova_id,
+            'materijal' => $request->has('materijal'),
+            'radimaterijal' => $request->has('radimaterijal'),
+            'rad' => $request->has('rad'),
+            'email_status' => ListaPonuda::EMAIL_STATUS_BEZ_MAILA,
+            'email_error' => null,
+            'emails_sent_count' => 0,
+            'email_sent_at' => null,
+            'email_subject' => $emailSubject !== '' ? $emailSubject : null,
+            'email_body' => filled($request->input('email_body')) ? (string) $request->input('email_body') : $lista->email_body,
+            'email_recipients' => $partnerId > 0
+                ? ($this->buildEmailRecipientsSnapshot([$partnerId], $partnerEmailsData, $primaryEmailsData) ?: null)
+                : null,
+        ]);
+        $lista->save();
+    }
+
+    private function syncLocalOneFirmRelations(
+        ListaPonuda $lista,
+        Request $request,
+        array $grupaIds,
+        array $vrstaIds,
+        array $pozicijaIds,
+    ): void {
+        $this->syncListaMaterijali($lista, $request);
+        if ($vrstaIds !== []) {
+            $lista->vrstaRadova()->sync($vrstaIds);
+        }
+        if ($pozicijaIds !== []) {
+            $lista->pozicijaRadova()->sync($pozicijaIds);
+        }
+        if ($grupaIds !== []) {
+            $lista->grupeRadova()->sync($grupaIds);
+        }
+    }
+
     public function sendUpite(Request $request, $tenderId, PartnerEmailUpitStatsService $emailUpitStats)
     {
         $request->merge([
@@ -2097,6 +2538,20 @@ class ListaPonudaController extends Controller
         $isMaterijalTip = $request->has('materijal') || $request->has('radimaterijal');
 
         $emailSubject = trim((string) $request->input('email_subject', ''));
+
+        if (app()->environment('local') || $request->filled('dinamika_ids')) {
+            return $this->saveLocalUpitiOneFirmEach(
+                $request,
+                (int) $tenderId,
+                $partnerIds,
+                $grupaIds,
+                $vrstaIds,
+                $pozicijaIds,
+                $materijalNazivi,
+                $isMaterijalTip,
+                $emailSubject,
+            );
+        }
 
         $resendListaId = (int) $request->input('lista_ponuda_id', 0);
         $lista = null;

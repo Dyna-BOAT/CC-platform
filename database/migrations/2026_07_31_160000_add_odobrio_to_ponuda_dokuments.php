@@ -10,11 +10,11 @@ return new class extends Migration
     {
         Schema::table('ponuda_dokuments', function (Blueprint $table) {
             if (! Schema::hasColumn('ponuda_dokuments', 'odobrio_user_id')) {
-                $table->unsignedBigInteger('odobrio_user_id')->nullable()->after('approved');
+                $table->unsignedBigInteger('odobrio_user_id')->nullable();
                 $table->foreign('odobrio_user_id')->references('id')->on('users')->nullOnDelete();
             }
             if (! Schema::hasColumn('ponuda_dokuments', 'odobreno_at')) {
-                $table->timestamp('odobreno_at')->nullable()->after('odobrio_user_id');
+                $table->timestamp('odobreno_at')->nullable();
             }
         });
     }

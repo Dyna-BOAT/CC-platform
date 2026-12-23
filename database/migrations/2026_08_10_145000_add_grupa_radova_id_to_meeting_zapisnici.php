@@ -14,7 +14,7 @@ return new class extends Migration
 
         if (! Schema::hasColumn('meeting_zapisnici', 'grupa_radova_id')) {
             Schema::table('meeting_zapisnici', function (Blueprint $table) {
-                $table->unsignedBigInteger('grupa_radova_id')->nullable()->after('meeting_type');
+                $table->unsignedBigInteger('grupa_radova_id')->nullable();
                 $table->index('grupa_radova_id');
             });
         }

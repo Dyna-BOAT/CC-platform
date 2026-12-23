@@ -23,7 +23,7 @@
         <div class="col-md-4">
             <label class="d-flex align-items-center justify-content-center gap-2 border rounded p-2 h-100 upit-tip-option" style="background-color: #f0f0f0; cursor: pointer;">
                 <input type="checkbox" name="rad" class="upit-tip-rad form-check-input m-0" value="1"
-                    @checked($resendLista && ($resendLista->rad || (! $resendLista->materijal && ! $resendLista->radimaterijal))) />
+                    @checked(!empty($prefillRad) || ($resendLista && ($resendLista->rad || (! $resendLista->materijal && ! $resendLista->radimaterijal)))) />
                 <span>Samo rad</span>
             </label>
         </div>

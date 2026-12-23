@@ -14,12 +14,12 @@ return new class extends Migration
 
         if (! Schema::hasColumn('tender_izvodjenje_dokumenta', 'za_izvodjenje')) {
             Schema::table('tender_izvodjenje_dokumenta', function (Blueprint $table) {
-                $table->boolean('za_izvodjenje')->default(false)->after('file_id');
+                $table->boolean('za_izvodjenje')->default(false);
             });
         }
         if (! Schema::hasColumn('tender_izvodjenje_dokumenta', 'je_predmer')) {
             Schema::table('tender_izvodjenje_dokumenta', function (Blueprint $table) {
-                $table->boolean('je_predmer')->default(false)->after('za_izvodjenje');
+                $table->boolean('je_predmer')->default(false);
             });
         }
     }

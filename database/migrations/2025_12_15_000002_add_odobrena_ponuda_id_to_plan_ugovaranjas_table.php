@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('plan_ugovaranjas', function (Blueprint $table) {
-            $table->unsignedBigInteger('odobrena_ponuda_id')->nullable()->after('pozicija_radova_id');
+            $table->unsignedBigInteger('odobrena_ponuda_id')->nullable();
             $table->foreign('odobrena_ponuda_id')->references('id')->on('ponuda_dokuments');
         });
     }

@@ -14,10 +14,10 @@ return new class extends Migration
 
         Schema::table('ponuda_dokuments', function (Blueprint $table) {
             if (! Schema::hasColumn('ponuda_dokuments', 'revizija_google_file_id')) {
-                $table->string('revizija_google_file_id')->nullable()->after('saglasnost_filename');
+                $table->string('revizija_google_file_id')->nullable();
             }
             if (! Schema::hasColumn('ponuda_dokuments', 'revizija_filename')) {
-                $table->string('revizija_filename')->nullable()->after('revizija_google_file_id');
+                $table->string('revizija_filename')->nullable();
             }
         });
     }

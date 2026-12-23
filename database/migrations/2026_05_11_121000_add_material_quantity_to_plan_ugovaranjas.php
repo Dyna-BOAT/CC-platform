@@ -10,11 +10,11 @@ return new class extends Migration
     {
         Schema::table('plan_ugovaranjas', function (Blueprint $table) {
             if (!Schema::hasColumn('plan_ugovaranjas', 'jedinica_mere')) {
-                $table->string('jedinica_mere', 50)->nullable()->after('vrednost_radova');
+                $table->string('jedinica_mere', 50)->nullable();
             }
 
             if (!Schema::hasColumn('plan_ugovaranjas', 'kolicina')) {
-                $table->decimal('kolicina', 18, 3)->nullable()->after('jedinica_mere');
+                $table->decimal('kolicina', 18, 3)->nullable();
             }
         });
     }

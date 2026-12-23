@@ -89,6 +89,18 @@
     </div>
     @endif
 
+    @if(isset($errors) && $errors->any())
+    <div class="alert alert-danger alert-dismissible fade show">
+        <div class="fw-semibold">Stavka nije sačuvana.</div>
+        <ul class="mb-0">
+            @foreach($errors->all() as $error)
+            <li>{{ $error }}</li>
+            @endforeach
+        </ul>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    @endif
+
     @if(empty($hasWbsKodColumn) && !empty($canSeeWbs))
     <div class="alert alert-warning">
         <i class="bi bi-exclamation-triangle"></i>
@@ -235,6 +247,10 @@
                     </form>
                     @endif
                     @endif
+                    @php
+                        $upitKaoPriprema = blank($project->tender_id)
+                            || ($project->tender && $project->tender->nacin_tenderisanja === 'priprema');
+                    @endphp
                     @if($dinamikaStavke->count() > 0)
                     <a href="{{ route('dinamika.export', [$project->id, $verzija]) }}"
                         class="btn btn-sm btn-success">
@@ -244,8 +260,16 @@
                         class="btn btn-sm btn-outline-primary"
                         id="btnMailKomIzabrano"
                         title="Otvara stranicu Komunikacija (mail) sa pred popunjenim tekstom za sve označene stavke u tabeli">
-                        <i class="bi bi-envelope"></i> Mail (izabrane)
+                        <i class="bi bi-envelope"></i> {{ $upitKaoPriprema ? 'Mail komunikacija' : 'Mail (izabrane)' }}
                     </button>
+                    @if($upitKaoPriprema)
+                    <button type="button"
+                        class="btn btn-sm btn-outline-success"
+                        id="btnPosaljiUpitPonudu"
+                        title="Otvara formu za slanje. Partnera birate na formi. Mail se ne šalje.">
+                        <i class="bi bi-send"></i> Pošalji upit za ponudu
+                    </button>
+                    @endif
                     @endif
                     @if($canEdit && $isDraft && $verzija > 0)
                     <button type="button" class="btn btn-sm btn-warning btn-outline-dark" data-bs-toggle="modal" data-bs-target="#addStavkaModal">
@@ -565,11 +589,20 @@
                             <td class="text-center">
                                 <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka])</div>
                                 <div class="d-flex flex-column gap-1 align-items-stretch">
+                                @if(!empty($upitKaoPriprema))
+                                <label class="small d-flex align-items-center gap-1 mb-0">
+                                    <input type="checkbox"
+                                        class="form-check-input js-upit-ponuda-pick m-0"
+                                        value="{{ $stavka->id }}"
+                                        aria-label="Dodaj stavku #{{ $stavka->id }} na Pošalji upit za ponudu">
+                                    Za upit
+                                </label>
+                                @endif
                                 <button type="button"
                                     class="btn btn-sm btn-outline-primary js-mail-upit"
                                     data-stavka-id="{{ $stavka->id }}"
                                     title="Otvara Komunikaciju (mail). Ako su u prvoj koloni označene stavke, prosleđuju se sve označene; ako ništa nije označeno — samo ova stavka.">
-                                    <i class="bi bi-envelope"></i> Upit
+                                    <i class="bi bi-envelope"></i> {{ !empty($upitKaoPriprema) ? 'Mail komunikacija' : 'Upit' }}
                                 </button>
                                 @php
                                     $canSendPonudaInv = auth()->user() && auth()->user()->hasAnyRole([
@@ -647,7 +680,7 @@
             <!-- Per-row edit modals (server-side prefill) -->
             @foreach($dinamikaStavke as $stavka)
             <div class="modal fade" id="editStavkaModal-{{ $stavka->id }}" tabindex="-1" data-bs-focus="false">
-                <div class="modal-dialog modal-lg">
+                <div class="modal-dialog modal-lg modal-dialog-scrollable">
                     <form method="POST" action="{{ route('dinamika.update', [$project->id, $stavka->id]) }}" class="edit-stavka-form" enctype="multipart/form-data">
                         @csrf
                         @method('PUT')
@@ -1027,16 +1060,18 @@
 
 <!-- Add Stavka Modal -->
 <div class="modal fade" id="addStavkaModal" tabindex="-1" data-bs-focus="false">
-    <div class="modal-dialog modal-lg">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <form method="POST" action="{{ route('dinamika.store', $project->id) }}" enctype="multipart/form-data">
             @csrf
             <input type="hidden" name="verzija_br" value="{{ $verzija }}">
+            <input type="hidden" name="dinamika_form" value="add">
             <div class="modal-content">
                 <div class="modal-header bg-primary text-white">
                     <h5 class="modal-title">Dodaj stavku dinamike</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
+                    <div id="addStavkaClientError" class="alert alert-danger d-none" role="alert"></div>
                     @include('dinamika.panel.form', [
                         'stavka_id' => 'new_',
                         'hasWbsKodColumn' => $hasWbsKodColumn ?? false,
@@ -1194,13 +1229,55 @@
                 resetSelect(el('new_podpozicija_radova_id'), 'Izaberi podpoziciju...', true);
             });
             var form = modal.querySelector('form');
+            var search = el('new_kategorija_search');
+            if (search) {
+                search.addEventListener('keydown', function (ev) {
+                    if (ev.key === 'Enter') ev.preventDefault();
+                });
+            }
             if (form) {
-                form.addEventListener('submit', function () {
+                var submitBtn = form.querySelector('button[type="submit"]');
+                if (submitBtn) {
+                    submitBtn.addEventListener('click', function () {
+                        var opis = el('new_opis_radova');
+                        var q = search ? String(search.value || '').trim() : '';
+                        if (opis && !String(opis.value || '').trim() && q) {
+                            opis.value = q;
+                        }
+                    });
+                }
+                form.addEventListener('submit', function (ev) {
                     ['new_vrsta_radova_id', 'new_pozicija_radova_id', 'new_podpozicija_radova_id'].forEach(function (id) {
                         var s = el(id);
                         if (s) s.disabled = false;
                     });
+                    var opis = el('new_opis_radova');
+                    var q = search ? String(search.value || '').trim() : '';
+                    if (opis && !String(opis.value || '').trim() && q) {
+                        opis.value = q;
+                    }
+                    var grupa = el('new_grupa_radova_id');
+                    var missing = [];
+                    if (!grupa || !grupa.value) missing.push('grupu radova');
+                    if (!opis || !String(opis.value || '').trim()) missing.push('opis radova');
+                    var box = el('addStavkaClientError');
+                    if (missing.length) {
+                        ev.preventDefault();
+                        if (box) {
+                            box.textContent = 'Stavka nije sačuvana. Popunite ' + missing.join(' i ') + ', pa kliknite Sačuvaj.';
+                            box.classList.remove('d-none');
+                        }
+                        var focusEl = (!grupa || !grupa.value) ? grupa : opis;
+                        if (focusEl && focusEl.focus) focusEl.focus();
+                        return;
+                    }
+                    if (box) box.classList.add('d-none');
                 });
+            }
+            if (@json(old('dinamika_form') === 'add' && isset($errors) && $errors->any())) {
+                if (window.bootstrap) {
+                    window.bootstrap.Modal.getOrCreateInstance(modal).show();
+                }
             }
         }
     }
@@ -2630,6 +2707,16 @@
             navigateToKomMailFromDinamika({ fallbackId: this.getAttribute('data-stavka-id') || '' });
         });
     });
+    document.getElementById('btnPosaljiUpitPonudu')?.addEventListener('click', function () {
+        const checked = Array.from(document.querySelectorAll('.js-upit-ponuda-pick:checked')).map(cb => cb.value);
+        if (!checked.length) {
+            alert('Označite stavke čekboksom „Za upit“, pa otvorite formu.');
+            return;
+        }
+        const u = new URL(@json(route('projects.sendUpitPonuda', $project)), window.location.origin);
+        u.searchParams.set('dinamika_ids', checked.join(','));
+        window.location.href = u.toString();
+    });
     const pickAll = document.getElementById('js-mail-pick-din-all');
     const pickRows = () => document.querySelectorAll('.js-mail-pick-din');
     pickAll?.addEventListener('change', function () {
@@ -2840,6 +2927,7 @@
                 realni_kraj: realEnd || null,
             }),
         }).then(function (res) { return res.json().catch(function () { return {}; }); })
+          .catch(function () { return {}; })
           .then(function (data) {
             const affected = Array.isArray(data?.affected) ? data.affected : [];
             if (!data?.ok || !data.delayed || affected.length === 0) {

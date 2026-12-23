@@ -174,6 +174,11 @@
                         <tr class="{{ $lineId > 0 ? 'js-cmp-row' : '' }}{{ is_array($offer) && (! empty($offer['selected_bid']) || ! empty($offer['selected_rad']) || ! empty($offer['selected_mat'])) ? ' oc-row-selected-price' : '' }}"
                             @if($lineId > 0) data-line-id="{{ $lineId }}" @endif
                             @if(is_array($offer))
+                                data-oc-sifra="{{ trim((string) (($offer['row']['sifra'] ?? '') !== '' ? $offer['row']['sifra'] : ($offer['row']['redni_broj'] ?? ''))) }}"
+                                data-oc-opis="{{ \Illuminate\Support\Str::limit(trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) ($offer['row']['opis_html'] ?? $offer['row']['opis'] ?? '')))), 140) }}"
+                                data-oc-kolicina="{{ ($offer['row']['formula_kolicina'] ?? $offer['row']['predmer_kolicina'] ?? '') !== '' && ($offer['row']['formula_kolicina'] ?? $offer['row']['predmer_kolicina'] ?? null) !== null ? ($offer['row']['formula_kolicina'] ?? $offer['row']['predmer_kolicina']) : '' }}"
+                            @endif
+                            @if(is_array($offer))
                                 data-cmp-kinds="{{ $offer['cmp_kinds'] ?? '' }}"
                                 data-in-predmer="{{ ! empty($offer['row']['in_predmer']) ? '1' : '0' }}"
                                 data-nije-pozicija="{{ ! empty($offer['row']['nije_pozicija']) ? '1' : '0' }}"
@@ -371,6 +376,11 @@
                             <tr class="js-cmp-row oc-naknadni-inline{{ is_array($insertOffer) && (! empty($insertOffer['selected_bid']) || ! empty($insertOffer['selected_rad']) || ! empty($insertOffer['selected_mat'])) ? ' oc-row-selected-price' : '' }}"
                                 @if($insertLineId > 0) data-line-id="{{ $insertLineId }}" @endif
                                 data-cmp-kinds="naknadni"
+                                @if(is_array($insertOffer))
+                                    data-oc-sifra="{{ trim((string) (($insertOffer['row']['sifra'] ?? '') !== '' ? $insertOffer['row']['sifra'] : ($insertOffer['row']['redni_broj'] ?? ''))) }}"
+                                    data-oc-opis="{{ \Illuminate\Support\Str::limit(trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) ($insertOffer['row']['opis_html'] ?? $insertOffer['row']['opis'] ?? '')))), 140) }}"
+                                    data-oc-kolicina="{{ ($insertOffer['row']['formula_kolicina'] ?? $insertOffer['row']['predmer_kolicina'] ?? '') !== '' && ($insertOffer['row']['formula_kolicina'] ?? $insertOffer['row']['predmer_kolicina'] ?? null) !== null ? ($insertOffer['row']['formula_kolicina'] ?? $insertOffer['row']['predmer_kolicina']) : '' }}"
+                                @endif
                                 @if(is_array($insertOffer))
                                     data-selected-bid="{{ $insertOffer['selected_bid'] ?? '' }}"
                                     data-selected-rad="{{ $insertOffer['selected_rad'] ?? '' }}"

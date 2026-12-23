@@ -10,13 +10,13 @@ return new class extends Migration
     {
         if (Schema::hasTable('ugovor_podizvodjacs') && ! Schema::hasColumn('ugovor_podizvodjacs', 'garancija_procenat')) {
             Schema::table('ugovor_podizvodjacs', function (Blueprint $table) {
-                $table->decimal('garancija_procenat', 5, 2)->nullable()->after('depozit');
+                $table->decimal('garancija_procenat', 5, 2)->nullable();
             });
         }
 
         if (Schema::hasTable('ugovor_investitors') && ! Schema::hasColumn('ugovor_investitors', 'garancija_procenat')) {
             Schema::table('ugovor_investitors', function (Blueprint $table) {
-                $table->decimal('garancija_procenat', 5, 2)->nullable()->after('retencija_dobro_izvrsenje_procenat');
+                $table->decimal('garancija_procenat', 5, 2)->nullable();
             });
         }
     }

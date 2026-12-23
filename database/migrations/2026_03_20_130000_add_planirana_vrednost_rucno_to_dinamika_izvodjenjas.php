@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('dinamika_izvodjenjas', function (Blueprint $table) {
-            $table->boolean('planirana_vrednost_rucno')->default(false)->after('planirana_vrednost_radova');
+            $table->boolean('planirana_vrednost_rucno')->default(false);
         });
     }
 

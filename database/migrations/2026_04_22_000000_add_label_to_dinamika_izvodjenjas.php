@@ -12,7 +12,7 @@ return new class extends Migration
 
         Schema::table('dinamika_izvodjenjas', function (Blueprint $table) {
             if (!Schema::hasColumn('dinamika_izvodjenjas', 'label')) {
-                $table->string('label', 20)->nullable()->after('status_aktivnosti')->index();
+                $table->string('label', 20)->nullable()->index();
             }
         });
     }

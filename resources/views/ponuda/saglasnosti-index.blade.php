@@ -191,7 +191,7 @@
                             $nameLower = strtolower((string) $document->filename);
                             $inlinePreview = (bool) preg_match('/\.(pdf|png|jpe?g|webp|gif)$/i', $nameLower);
                             $previewUrl = $document->google_file_id
-                                ? ($inlinePreview
+                                ? (($inlinePreview || \App\Services\Ponude\LocalPonudaFileStore::isLocalId($document->google_file_id))
                                     ? route('analiza.anotacija.preview', $document)
                                     : 'https://drive.google.com/file/d/'.$document->google_file_id.'/view?usp=sharing')
                                 : '#';
@@ -411,7 +411,7 @@
         </div>
         @if($documents->hasPages())
             <div class="card-footer clearfix">
-                {{ $documents->links('pagination.custom') }}
+                {!! $documents->links('pagination.custom') !!}
             </div>
         @endif
     </div>

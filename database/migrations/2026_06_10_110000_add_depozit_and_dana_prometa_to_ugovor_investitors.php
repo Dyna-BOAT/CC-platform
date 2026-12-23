@@ -14,10 +14,10 @@ return new class extends Migration
 
         Schema::table('ugovor_investitors', function (Blueprint $table) {
             if (! Schema::hasColumn('ugovor_investitors', 'depozit')) {
-                $table->unsignedInteger('depozit')->nullable()->after('avans');
+                $table->unsignedInteger('depozit')->nullable();
             }
             if (! Schema::hasColumn('ugovor_investitors', 'dana_od_datuma_prometa')) {
-                $table->unsignedSmallInteger('dana_od_datuma_prometa')->nullable()->after('depozit');
+                $table->unsignedSmallInteger('dana_od_datuma_prometa')->nullable();
             }
         });
     }

@@ -11,6 +11,11 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // folder_roles is created with folder_id. This rename only applies to an older column name.
+        if (! Schema::hasColumn('folder_roles', 'folder_name')) {
+            return;
+        }
+
         Schema::table('folder_roles', function (Blueprint $table) {
             $table->renameColumn('folder_name', 'project_folder_id');
         });

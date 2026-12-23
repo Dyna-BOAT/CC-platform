@@ -9,14 +9,14 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('lista_ponudas', function (Blueprint $table) {
-            $table->boolean('odustali')->default(false)->after('ponuda_odbijena');
-            $table->string('odustali_komentar')->nullable()->after('odustali');
+            $table->boolean('odustali')->default(false);
+            $table->string('odustali_komentar')->nullable();
             $table->foreignId('odustali_user_id')
                 ->nullable()
-                ->after('odustali_komentar')
+                
                 ->constrained('users')
                 ->nullOnDelete();
-            $table->timestamp('odustali_at')->nullable()->after('odustali_user_id');
+            $table->timestamp('odustali_at')->nullable();
         });
     }
 

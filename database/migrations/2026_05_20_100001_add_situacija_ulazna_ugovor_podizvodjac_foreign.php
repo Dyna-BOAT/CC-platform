@@ -17,15 +17,21 @@ return new class extends Migration
             return;
         }
 
-        $foreignKeyExists = DB::selectOne(
-            'SELECT 1 FROM information_schema.KEY_COLUMN_USAGE
-             WHERE TABLE_SCHEMA = DATABASE()
-               AND TABLE_NAME = ?
-               AND COLUMN_NAME = ?
-               AND REFERENCED_TABLE_NAME = ?
-             LIMIT 1',
-            ['situacija_ulazna', 'ugovor_podizvodjac_id', 'ugovor_podizvodjacs']
-        );
+        if (DB::getDriverName() === 'sqlite') {
+            $foreignKeyExists = collect(DB::select('PRAGMA foreign_key_list(situacija_ulazna)'))
+                ->contains(fn ($row) => $row->from === 'ugovor_podizvodjac_id'
+                    && $row->table === 'ugovor_podizvodjacs');
+        } else {
+            $foreignKeyExists = DB::selectOne(
+                'SELECT 1 FROM information_schema.KEY_COLUMN_USAGE
+                 WHERE TABLE_SCHEMA = DATABASE()
+                   AND TABLE_NAME = ?
+                   AND COLUMN_NAME = ?
+                   AND REFERENCED_TABLE_NAME = ?
+                 LIMIT 1',
+                ['situacija_ulazna', 'ugovor_podizvodjac_id', 'ugovor_podizvodjacs']
+            );
+        }
         if ($foreignKeyExists) {
             return;
         }

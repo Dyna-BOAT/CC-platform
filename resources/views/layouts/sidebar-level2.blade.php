@@ -9,7 +9,7 @@
 @endphp
 <aside class="ui-sidebar" id="uiSidebar" aria-label="{{ __('menu.main_navigation') }}">
     <a href="{{ route('dashboard') }}" class="ui-sidebar-logo">
-        <img src="{{ asset('images/SC_logo_crna_slova.png') }}" alt="Structura Concept">
+        <x-company-logo />
     </a>
     <button type="button" class="ui-sidebar-collapse" id="uiSidebarCollapse"
             aria-label="{{ __('menu.collapse_sidebar') }}" aria-expanded="true">
@@ -86,9 +86,9 @@
 
 <style>
     .ui-sidebar{position:fixed;inset:0 auto 0 0;width:280px;background:#13243a;color:#fff;z-index:1040;display:flex;flex-direction:column;box-shadow:2px 0 12px #0002;transition:width .2s ease,transform .2s ease}
-    .ui-sidebar-logo{display:flex;justify-content:center;background:#ffd400;padding:10px}
-    .ui-sidebar-logo img{height:58px;max-width:100%;object-fit:contain}
-    .ui-sidebar-collapse{position:absolute;top:70px;right:-14px;width:28px;height:28px;border:1px solid #9eafbf;border-radius:50%;background:#fff;color:#263b4d;display:grid;place-items:center;box-shadow:0 2px 7px #0003;z-index:2}
+    .ui-sidebar-logo{display:block;background:#13243a;padding:0;margin:0;line-height:0}
+    .ui-sidebar-logo img{display:block;width:100%;height:auto;max-height:108px;object-fit:contain;object-position:center}
+    .ui-sidebar-collapse{position:absolute;top:94px;right:-14px;width:28px;height:28px;border:1px solid #9eafbf;border-radius:50%;background:#fff;color:#263b4d;display:grid;place-items:center;box-shadow:0 2px 7px #0003;z-index:2}
     .ui-project-context{padding:12px 16px;background:#1d3552;border-bottom:1px solid #ffffff1f}
     .ui-project-context small,.ui-project-context strong{display:block}
     .ui-sidebar-nav{padding:10px;overflow-y:auto;flex:1}
@@ -131,7 +131,7 @@
         .ui-level2-shell{padding-left:280px;transition:padding-left .2s ease}
         .ui-level2-shell.is-sidebar-collapsed{padding-left:76px}
         .ui-sidebar.is-collapsed{width:76px}
-        .ui-sidebar.is-collapsed .ui-sidebar-logo img{width:54px;height:54px;object-fit:contain}
+        .ui-sidebar.is-collapsed .ui-sidebar-logo img{width:100%;height:auto;max-height:40px;object-fit:contain;object-position:center}
         .ui-sidebar.is-collapsed .ui-project-context,
         .ui-sidebar.is-collapsed summary > span:not(.ui-menu-top-icon):not(.ui-notif-badge),
         .ui-sidebar.is-collapsed .ui-menu-top-link > span:not(.ui-menu-top-icon):not(.ui-notif-badge),

@@ -14,25 +14,25 @@ return new class extends Migration
 
         Schema::table('report_photo_attachments', function (Blueprint $table) {
             if (! Schema::hasColumn('report_photo_attachments', 'ai_status')) {
-                $table->string('ai_status', 20)->nullable()->after('taken_at');
+                $table->string('ai_status', 20)->nullable();
             }
             if (! Schema::hasColumn('report_photo_attachments', 'ai_sequence')) {
-                $table->unsignedInteger('ai_sequence')->nullable()->after('ai_status');
+                $table->unsignedInteger('ai_sequence')->nullable();
             }
             if (! Schema::hasColumn('report_photo_attachments', 'ai_description')) {
-                $table->text('ai_description')->nullable()->after('ai_sequence');
+                $table->text('ai_description')->nullable();
             }
             if (! Schema::hasColumn('report_photo_attachments', 'ai_diary_entry')) {
-                $table->text('ai_diary_entry')->nullable()->after('ai_description');
+                $table->text('ai_diary_entry')->nullable();
             }
             if (! Schema::hasColumn('report_photo_attachments', 'ai_processed_at')) {
-                $table->timestamp('ai_processed_at')->nullable()->after('ai_diary_entry');
+                $table->timestamp('ai_processed_at')->nullable();
             }
             if (! Schema::hasColumn('report_photo_attachments', 'ai_error')) {
-                $table->string('ai_error', 500)->nullable()->after('ai_processed_at');
+                $table->string('ai_error', 500)->nullable();
             }
             if (! Schema::hasColumn('report_photo_attachments', 'qdrant_point_id')) {
-                $table->string('qdrant_point_id', 64)->nullable()->after('ai_error');
+                $table->string('qdrant_point_id', 64)->nullable();
             }
         });
 

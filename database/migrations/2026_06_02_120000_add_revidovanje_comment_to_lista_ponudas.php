@@ -14,14 +14,14 @@ return new class extends Migration
 
         Schema::table('lista_ponudas', function (Blueprint $table) {
             if (! Schema::hasColumn('lista_ponudas', 'revidovanje_comment')) {
-                $table->text('revidovanje_comment')->nullable()->after('revidovanje');
+                $table->text('revidovanje_comment')->nullable();
             }
             if (! Schema::hasColumn('lista_ponudas', 'revidovanje_comment_user_id')) {
-                $table->unsignedBigInteger('revidovanje_comment_user_id')->nullable()->after('revidovanje_comment');
+                $table->unsignedBigInteger('revidovanje_comment_user_id')->nullable();
                 $table->index('revidovanje_comment_user_id');
             }
             if (! Schema::hasColumn('lista_ponudas', 'revidovanje_comment_at')) {
-                $table->timestamp('revidovanje_comment_at')->nullable()->after('revidovanje_comment_user_id');
+                $table->timestamp('revidovanje_comment_at')->nullable();
                 $table->index('revidovanje_comment_at');
             }
         });

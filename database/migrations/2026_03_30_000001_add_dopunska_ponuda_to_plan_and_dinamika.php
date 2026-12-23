@@ -10,13 +10,13 @@ return new class extends Migration
     {
         if (Schema::hasTable('plan_ugovaranjas') && !Schema::hasColumn('plan_ugovaranjas', 'dopunska_ponuda')) {
             Schema::table('plan_ugovaranjas', function (Blueprint $table) {
-                $table->boolean('dopunska_ponuda')->default(false)->after('vrsta_obracuna');
+                $table->boolean('dopunska_ponuda')->default(false);
             });
         }
 
         if (Schema::hasTable('dinamika_izvodjenjas') && !Schema::hasColumn('dinamika_izvodjenjas', 'dopunska_ponuda')) {
             Schema::table('dinamika_izvodjenjas', function (Blueprint $table) {
-                $table->boolean('dopunska_ponuda')->default(false)->after('odobrena_lista_ponuda_id');
+                $table->boolean('dopunska_ponuda')->default(false);
             });
         }
     }

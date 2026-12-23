@@ -84,6 +84,23 @@ class DinamikaIzvodjenjaController extends Controller
         }
     }
 
+    private function mspIdTaken(int $projectId, int $verzija, int $mspId, ?int $exceptId = null): bool
+    {
+        if ($mspId <= 0 || ! Schema::hasColumn('dinamika_izvodjenjas', 'msp_id')) {
+            return false;
+        }
+
+        $q = DinamikaIzvodjenja::query()
+            ->where('project_id', $projectId)
+            ->where('verzija_br', $verzija)
+            ->where('msp_id', $mspId);
+        if ($exceptId) {
+            $q->where('id', '!=', $exceptId);
+        }
+
+        return $q->exists();
+    }
+
     /**
      * @param  list<string>  $fields
      */
@@ -138,6 +155,26 @@ class DinamikaIzvodjenjaController extends Controller
     /**
      * Kolona Akcije: editori (uključujući Koordinatora) + referent za ponudu investitoru.
      */
+    /**
+     * Spatie throws when any named role is missing. Keep only roles that exist.
+     *
+     * @param  list<string>  $names
+     */
+    private function usersWithExistingRoles(array $names)
+    {
+        $existing = \Spatie\Permission\Models\Role::query()
+            ->where('guard_name', 'web')
+            ->whereIn('name', $names)
+            ->pluck('name')
+            ->all();
+
+        if ($existing === []) {
+            return collect();
+        }
+
+        return User::role($existing)->get();
+    }
+
     private function canSeeActions(): bool
     {
         return $this->canEdit()
@@ -358,14 +395,18 @@ class DinamikaIzvodjenjaController extends Controller
         $vrste = VrstaRadova::orderBy('sifra')->get();
         $pozicije = PozicijaRadova::orderBy('sifra')->get();
         $podpozicije = PodpozicijaRadova::orderBy('naziv')->get();
-        $planFiles = collect(Storage::disk('public')->files("dinamika-planovi/{$projectId}"))
-            ->map(function ($path) {
-                return [
-                    'name' => basename($path),
-                    'url' => Storage::disk('public')->url($path),
-                ];
-            })
-            ->values();
+        try {
+            $planFiles = collect(Storage::disk('public')->files("dinamika-planovi/{$projectId}"))
+                ->map(function ($path) {
+                    return [
+                        'name' => basename($path),
+                        'url' => Storage::disk('public')->url($path),
+                    ];
+                })
+                ->values();
+        } catch (\Throwable $e) {
+            $planFiles = collect();
+        }
 
         if ($verzija > 0) {
             $with = ['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova', 'potvrdioUser', 'user', 'updatedBy', 'planUgovaranja.poslovniPartner', 'odobrenaListaPonuda'];
@@ -745,13 +786,19 @@ class DinamikaIzvodjenjaController extends Controller
             'kolicina',
         ]);
 
+        if (! $request->filled('opis_radova') && $request->filled('kategorija_q')) {
+            $request->merge([
+                'opis_radova' => trim((string) $request->input('kategorija_q')),
+            ]);
+        }
+
         $request->validate(array_merge([
             'sifra_ugovaranja' => 'nullable|string|max:255',
             'grupa_radova_id' => 'required|exists:grupa_radovas,id',
             'vrsta_radova_id' => 'nullable|exists:vrsta_radovas,id',
             'pozicija_radova_id' => 'nullable|exists:pozicija_radovas,id',
             'podpozicija_radova_id' => 'nullable|exists:podpozicija_radovas,id',
-            'opis_radova' => 'nullable|string',
+            'opis_radova' => 'required|string|min:1',
             'napomene' => 'nullable|string',
             'lokacija_na_objektu_opis' => 'nullable|string',
             'lokacija_na_objektu_slika' => 'nullable|string|max:1024',
@@ -772,9 +819,26 @@ class DinamikaIzvodjenjaController extends Controller
             'kolicina' => 'nullable|numeric',
             'dopunska_ponuda' => 'nullable|boolean',
             'verzija_br' => 'required|integer|min:1'
-        ], $this->hasWbsKodColumn() ? ['wbs_kod' => 'nullable|string|max:100'] : []));
+        ], $this->hasWbsKodColumn() ? ['wbs_kod' => 'nullable|string|max:100'] : []), [
+            'opis_radova.required' => 'Upišite opis radova. Pretraga kategorija ne čuva stavku.',
+            'grupa_radova_id.required' => 'Izaberite grupu radova.',
+        ]);
 
-        $this->assertUniqueMspId((int) $projectId, (int) $request->verzija_br, $request->msp_id);
+        // A copied line already owns msp_id 1. A manual add must not fail because
+        // the browser or the user reused that number; the linker assigns a free one.
+        if ($request->filled('msp_id') && $this->mspIdTaken((int) $projectId, (int) $request->verzija_br, (int) $request->msp_id)) {
+            $request->merge(['msp_id' => null]);
+        }
+
+        $versionConfirmed = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->where('verzija_br', (int) $request->verzija_br)
+            ->where('status_verzije', 'confirmed')
+            ->exists();
+        if ($versionConfirmed) {
+            return redirect()
+                ->route('dinamika.manage', ['project' => $projectId, 'verzija' => (int) $request->verzija_br])
+                ->with('error', 'Ne možete dodavati stavke potvrđene verzije. Kreirajte novu verziju, pa Dodaj stavku.');
+        }
 
         // NOVO PRAVILO: dinamika se ne uparuje automatski na PlanUgovaranja.
         $planUgovaranjaId = null;
@@ -1178,9 +1242,17 @@ class DinamikaIzvodjenjaController extends Controller
             // NOTE: Plan Ugovaranja updates are performed only during Excel import.
             // Do NOT sync plans here to avoid unexpected changes from UI versioning.
 
-            // Send notifications
+            // Send notifications. A missing local role must not undo a confirmed version.
             \Log::info("Starting to send version confirmed notifications", ['project_id' => $projectId, 'verzija' => $verzija]);
-            $this->sendVersionConfirmedNotifications($projectId, $verzija);
+            try {
+                $this->sendVersionConfirmedNotifications($projectId, $verzija);
+            } catch (\Throwable $e) {
+                \Log::error('Version confirmed, notification failed', [
+                    'project_id' => $projectId,
+                    'verzija' => $verzija,
+                    'error' => $e->getMessage(),
+                ]);
+            }
 
             return redirect()
                 ->route('dinamika.manage', ['project' => $projectId, 'verzija' => $verzija])
@@ -1345,8 +1417,8 @@ class DinamikaIzvodjenjaController extends Controller
         } else {
         }
 
-        // 3. Dodaj sve admin i superadmin korisnike
-        $admins = \App\Models\User::role(['admin', 'superadmin', 'Plan i analiza', 'Koordinator projekta'])->get();
+        // 3. Admini i uloge koje postoje. Nedostajuća uloga ne sme da prekine potvrdu.
+        $admins = $this->usersWithExistingRoles(['admin', 'superadmin', 'Plan i analiza', 'Koordinator projekta']);
         foreach ($admins as $admin) {
             $recipients->push($admin);
             \Log::info("Notification: Adding admin/superadmin", ['user' => $admin->name]);

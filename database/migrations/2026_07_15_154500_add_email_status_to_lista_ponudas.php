@@ -15,16 +15,16 @@ return new class extends Migration
         Schema::table('lista_ponudas', function (Blueprint $table) {
             if (! Schema::hasColumn('lista_ponudas', 'email_status')) {
                 // posto / nije_poslato / delimicno / bez_maila (ručni unos / uvoz)
-                $table->string('email_status', 32)->nullable()->after('user_id');
+                $table->string('email_status', 32)->nullable();
             }
             if (! Schema::hasColumn('lista_ponudas', 'email_error')) {
-                $table->text('email_error')->nullable()->after('email_status');
+                $table->text('email_error')->nullable();
             }
             if (! Schema::hasColumn('lista_ponudas', 'emails_sent_count')) {
-                $table->unsignedSmallInteger('emails_sent_count')->nullable()->after('email_error');
+                $table->unsignedSmallInteger('emails_sent_count')->nullable();
             }
             if (! Schema::hasColumn('lista_ponudas', 'email_sent_at')) {
-                $table->timestamp('email_sent_at')->nullable()->after('emails_sent_count');
+                $table->timestamp('email_sent_at')->nullable();
             }
         });
     }

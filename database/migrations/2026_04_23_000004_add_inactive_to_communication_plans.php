@@ -11,7 +11,7 @@ return new class extends Migration
         if (Schema::hasTable('communication_plans')) {
             Schema::table('communication_plans', function (Blueprint $table) {
                 if (!Schema::hasColumn('communication_plans', 'inactive')) {
-                    $table->boolean('inactive')->default(false)->after('user_id');
+                    $table->boolean('inactive')->default(false);
                     $table->index('inactive');
                 }
             });

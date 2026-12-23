@@ -14,7 +14,7 @@ return new class extends Migration
 
         Schema::table('situacija_ulazna', function (Blueprint $table) {
             if (!Schema::hasColumn('situacija_ulazna', 'anex_ugovor_podizvodjac_id')) {
-                $table->unsignedBigInteger('anex_ugovor_podizvodjac_id')->nullable()->after('ugovor_podizvodjac_id');
+                $table->unsignedBigInteger('anex_ugovor_podizvodjac_id')->nullable();
                 $table->foreign('anex_ugovor_podizvodjac_id', 'situacija_ulazna_anex_fk')
                     ->references('id')
                     ->on('ugovor_podizvodjac_aneksi')

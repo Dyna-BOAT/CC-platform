@@ -12,7 +12,7 @@ return new class extends Migration
 
         Schema::table('lista_ponudas', function (Blueprint $table) {
             if (!Schema::hasColumn('lista_ponudas', 'revidovanje')) {
-                $table->boolean('revidovanje')->default(false)->after('finalna');
+                $table->boolean('revidovanje')->default(false);
                 $table->index('revidovanje');
             }
         });

@@ -28,6 +28,20 @@
         </div>
     </div>
 
+    @if(!empty($prefillDinamikaRadovi))
+        <div class="alert alert-info">
+            <div class="fw-semibold mb-1">Upit iz dinamike izvođenja</div>
+            <div class="small mb-0">
+                @if(!empty($prefillFromPreviousUpit))
+                    Novi upit nosi iste stavke kao prethodni mail.
+                @endif
+                Izaberite partnera kome šaljete upit, pa kliknite Pošalji upite.
+                Mail se ne šalje: upit se označi kao poslat i dobije fiktivan odgovor tog partnera.
+                Radovi: {{ implode('; ', $prefillDinamikaRadovi) }}.
+            </div>
+        </div>
+    @endif
+
     @if(!empty($prefillMaterijali) && empty($resendLista))
         <div class="alert alert-info">
             <div class="fw-semibold mb-1">Upit iz plana nabavke</div>

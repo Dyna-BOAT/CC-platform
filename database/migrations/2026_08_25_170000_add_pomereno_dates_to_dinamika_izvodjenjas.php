@@ -10,16 +10,16 @@ return new class extends Migration
     {
         Schema::table('dinamika_izvodjenjas', function (Blueprint $table) {
             if (!Schema::hasColumn('dinamika_izvodjenjas', 'pomereno_pocetak_ir')) {
-                $table->date('pomereno_pocetak_ir')->nullable()->after('kraj_ir');
+                $table->date('pomereno_pocetak_ir')->nullable();
             }
             if (!Schema::hasColumn('dinamika_izvodjenjas', 'pomereno_kraj_ir')) {
-                $table->date('pomereno_kraj_ir')->nullable()->after('pomereno_pocetak_ir');
+                $table->date('pomereno_kraj_ir')->nullable();
             }
             if (!Schema::hasColumn('dinamika_izvodjenjas', 'pomereno_realni_pocetak')) {
-                $table->date('pomereno_realni_pocetak')->nullable()->after('realni_kraj');
+                $table->date('pomereno_realni_pocetak')->nullable();
             }
             if (!Schema::hasColumn('dinamika_izvodjenjas', 'pomereno_realni_kraj')) {
-                $table->date('pomereno_realni_kraj')->nullable()->after('pomereno_realni_pocetak');
+                $table->date('pomereno_realni_kraj')->nullable();
             }
         });
     }

@@ -24,9 +24,11 @@
         <input type="text" id="grupaRadovaSearch" class="form-control" autocomplete="off">
         <ul id="grupaRadovaResults" class="list-group position-absolute mt-1 w-50"></ul>
         <div id="selectedGrupe" class="mt-2">
-            @if($resendLista)
+            @if($resendLista || !empty($prefillGrupa))
                 @php
-                    $prefillGrupa = $resendLista->grupeRadova?->first() ?? $resendLista->grupaRadova;
+                    $prefillGrupa = $resendLista
+                        ? ($resendLista->grupeRadova?->first() ?? $resendLista->grupaRadova)
+                        : $prefillGrupa;
                 @endphp
                 @if($prefillGrupa)
                     <div class="btn btn-sm btn-secondary d-flex justify-content-between align-items-center">
@@ -40,7 +42,7 @@
     </div>
     <div class="col-md-12 position-relative mb-3">
         <label>Vrsta radova</label>
-        <input type="text" id="vrstaRadovaSearch" class="form-control" autocomplete="off" @disabled(!($resendLista && ($resendLista->grupeRadova?->first() || $resendLista->grupaRadova)))>
+        <input type="text" id="vrstaRadovaSearch" class="form-control" autocomplete="off" @disabled(!(($resendLista && ($resendLista->grupeRadova?->first() || $resendLista->grupaRadova)) || !empty($prefillGrupa)))>
         <ul id="vrstaRadovaResults" class="list-group position-absolute mt-1 w-50"></ul>
         <div id="selectedVrste" class="mt-2">
             @if($resendLista && $resendLista->vrstaRadova?->count())

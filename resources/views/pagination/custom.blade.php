@@ -60,7 +60,6 @@
         @endif
     </ul>
 </nav>
-@endif
 
 <style>
 .text-orange {
@@ -75,3 +74,4 @@
     transition: 0.3s;
 }
 </style>
+@endif

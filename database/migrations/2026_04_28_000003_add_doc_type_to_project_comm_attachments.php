@@ -12,7 +12,7 @@ return new class extends Migration
         if (Schema::hasColumn('project_comm_attachments', 'doc_type')) return;
 
         Schema::table('project_comm_attachments', function (Blueprint $table) {
-            $table->string('doc_type', 20)->default('pitanje')->after('source');
+            $table->string('doc_type', 20)->default('pitanje');
             $table->index('doc_type');
         });
     }

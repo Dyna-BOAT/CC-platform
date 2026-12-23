@@ -56,4 +56,5 @@ public/js/web-ifc*.worker.js
 
 # Loopia deploy artifacts (large; do not commit)
 /deploy/*.zip
-n.env.local.bakn*.local.bakn
+.env.local.bak
+*.local.bak

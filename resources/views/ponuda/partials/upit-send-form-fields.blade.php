@@ -1,7 +1,11 @@
 @php
     $formId = $formId ?? null;
     $formIdAttribute = !empty($formId) ? 'id="' . e($formId) . '"' : '';
-    $defaultEmailBody = '<p>Poštovani,</p><p>Structura Concept doo<br>Južni Bulevar 84/23</p><p>PIB: 1099378114<br>Matični broj: 21270733</p>';
+    $brandName = $companyBrandName ?? 'Structura Concept';
+    $defaultSubject = $brandName.' - Upit za ponudu';
+    $defaultEmailBody = filled($prefillEmailBody ?? null)
+        ? $prefillEmailBody
+        : '<p>Poštovani,</p><p>'.e($brandName).'</p>';
 @endphp
 
 <form method="POST" action="{{ route('upit.sendMail', $tender) }}" enctype="multipart/form-data" {!! $formIdAttribute !!}>
@@ -13,6 +17,9 @@
     @if(!empty($resendLista))
     <input type="hidden" name="lista_ponuda_id" value="{{ $resendLista->id }}">
     @endif
+    @foreach($prefillDinamikaIds ?? [] as $dinId)
+    <input type="hidden" name="dinamika_ids[]" value="{{ (int) $dinId }}">
+    @endforeach
 
     @include('ponuda.partials.upit-tip-checkboxes', [
         'resendLista' => $resendLista ?? null,
@@ -70,8 +77,8 @@
         <div class="col-12 mt-4" style="background-color: #f8f9fa; padding: 15px; border-radius: 5px; border: 1px solid #dee2e6;">
             <label for="email_subject" class="form-label fw-bold">Predmet email poruke</label>
             <input type="text" id="email_subject" name="email_subject" class="form-control form-control-lg @error('email_subject') is-invalid @enderror"
-                   value="{{ old('email_subject', !empty($resendLista) && $resendLista->email_subject ? $resendLista->email_subject : 'Structura Concept - Upit za ponudu') }}"
-                   placeholder="Structura Concept - Upit za ponudu"
+                   value="{{ old('email_subject', !empty($resendLista) && $resendLista->email_subject ? $resendLista->email_subject : $defaultSubject) }}"
+                   placeholder="{{ $defaultSubject }}"
                    autocomplete="off"
                    maxlength="500"
                    required

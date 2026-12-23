@@ -4,10 +4,10 @@
 <div class="container border p-3 mb-4">
   <div class="row align-items-center">
     <div class="col-md-2 text-center">
-      <img src="/images/logo.png" class="img-fluid" style="max-height:80px;">
+      <img src="{{ $companyBrandLogo ?? asset('images/SC_logo_crna_slova.png') }}" alt="{{ $companyBrandName ?? 'Logo' }}" class="img-fluid" style="max-height:80px;object-fit:contain;">
     </div>
     <div class="col-md-8 text-center">
-      <h5 class="mb-0 fw-bold">STRUCTURA CONCEPT</h5>
+      <h5 class="mb-0 fw-bold">{{ $companyBrandName ?? 'Structura Concept' }}</h5>
       <h6 class="mb-0">POSLOVNO-SKLADIŠNI OBJEKAT</h6>
       <h4 class="mt-2 fw-bold">NALOG ZA NABAVKU</h4>
     </div>

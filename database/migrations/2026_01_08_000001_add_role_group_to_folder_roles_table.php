@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('folder_roles', function (Blueprint $table) {
-            $table->string('role_group')->nullable()->after('role_id');
+            $table->string('role_group')->nullable();
         });
     }
 

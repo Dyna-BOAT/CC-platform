@@ -18,8 +18,10 @@ return new class extends Migration
             $table->string('google_folder_file_id');
             $table->string('mime_type');  
             $table->string('project_fodler_id');
-            $table->foreignId('structure_folder_id')->constrained('structure_folders')->cascadeOnDelete();
+            $table->unsignedBigInteger('structure_folder_id')->nullable();
             $table->timestamps();
+
+            $table->foreign('structure_folder_id')->references('id')->on('structure_folders')->nullOnDelete();
         });
     }
 

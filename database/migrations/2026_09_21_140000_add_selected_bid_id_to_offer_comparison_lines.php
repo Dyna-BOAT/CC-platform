@@ -18,7 +18,7 @@ return new class extends Migration
         Schema::table('offer_comparison_lines', function (Blueprint $table) {
             $table->foreignId('selected_bid_id')
                 ->nullable()
-                ->after('in_predmer')
+                
                 ->constrained('offer_comparison_bids')
                 ->nullOnDelete();
         });

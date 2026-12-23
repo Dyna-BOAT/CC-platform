@@ -177,6 +177,15 @@ Route::middleware(['auth', 'verified', 'role:admin|superadmin'])
         Route::put('/{template}', [UiMenuTemplateController::class, 'update'])->name('update');
     });
 
+Route::middleware(['auth', 'verified', 'role:admin|superadmin'])
+    ->prefix('admin/company-brand')
+    ->name('admin.company-brand.')
+    ->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\CompanyBrandController::class, 'index'])->name('index');
+        Route::post('/', [\App\Http\Controllers\Admin\CompanyBrandController::class, 'update'])->name('update');
+        Route::post('/clear-logo', [\App\Http\Controllers\Admin\CompanyBrandController::class, 'clearLogo'])->name('clear-logo');
+    });
+
 // ----- Sabloni potpisa za mejlove (Dizajner / admin / Direktor) -----
 Route::middleware(['auth'])->prefix('admin/email-signature-templates')->group(function () {
     Route::get('/', [\App\Http\Controllers\Admin\EmailSignatureTemplateController::class, 'index'])

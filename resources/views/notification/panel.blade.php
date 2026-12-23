@@ -144,7 +144,7 @@
 
     </div>
 
-    {{ $notifications->links('pagination.custom') }}
+    {!! $notifications->links('pagination.custom') !!}
 
 
     @else

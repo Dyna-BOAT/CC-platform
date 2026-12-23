@@ -14,10 +14,10 @@ return new class extends Migration
 
         Schema::table('poslovni_partners', function (Blueprint $table) {
             if (! Schema::hasColumn('poslovni_partners', 'prihod_2025')) {
-                $table->decimal('prihod_2025', 15, 2)->nullable()->after('partner_status_komentar');
+                $table->decimal('prihod_2025', 15, 2)->nullable();
             }
             if (! Schema::hasColumn('poslovni_partners', 'broj_zaposlenih')) {
-                $table->unsignedInteger('broj_zaposlenih')->nullable()->after('prihod_2025');
+                $table->unsignedInteger('broj_zaposlenih')->nullable();
             }
         });
     }

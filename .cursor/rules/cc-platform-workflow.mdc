@@ -1,0 +1,51 @@
+---
+description: Tok rada — sync collision-clean → CC-platform → deploy Loopia (bez Dockera)
+alwaysApply: true
+---
+
+# CC-platform workflow
+
+## Repoi i uloge
+
+| Repo | Ko | Uloga |
+|------|-----|--------|
+| `collision-clean` (`Dyna-BOAT/collision-clean`) | koleginica | Samo izvor. Ne menjati ga. |
+| `CC-platform` (`Dyna-BOAT/CC-platform`) | Marijana | Radni repo: spaja CC + dalji razvoj |
+| Loopia `collisionclean.tacticupster.com` | produkcija | Deploy **isključivo iz CC-platform** |
+
+## Obavezan tok
+
+1. Povuci izmene sa `collision-clean` (`prod`) u lokalni `CC-platform`.
+2. Spoji (merge/rebase), reši konflikte.
+3. Dalje razvijaj **samo u CC-platform**. `collision-clean` ostaje netaknut.
+4. Commit + push `CC-platform` na GitHub (`origin`, grana `prod` / dogovorena grana).
+5. Deploy na Loopiju iz **CC-platform** (ne iz `collision-clean`).
+
+## Lokalni rad (CC-platform) — bez Dockera
+
+- Ne koristiti Docker / Sail za lokalni razvoj na CC-platform.
+- Stack: PHP + Composer + Node/Vite + `.env` (SQLite ili lokalni MySQL).
+- Tipično: `composer install` → `npm ci` → `npm run dev` ili `npm run build` → `php artisan serve`.
+
+## Deploy na Loopiju
+
+- Ne Docker na serveru za ovaj tok.
+- GitHub Action SSH često pada (timeout) — računati na ručni `git pull` ili FTP sync iz **CC-platform**.
+- App folder na FTP: `collisionclean.tacticupster.com/public_html/` (proveriti pre upload-a).
+- Posle deploy-a po potrebi: `composer install --no-dev`, `npm run build` (ili upload `public/build`), `php artisan migrate --force`, `php artisan optimize:clear`.
+- **Ne** uploadovati `.env` sa lokalnog računara preko produkcijskog.
+
+## collision-clean se ne menja
+
+Lokalno (`/home/marijana/Projects/collision-clean`) i na GitHubu (`Dyna-BOAT/collision-clean`, i `predragBgd/collision-clean`):
+
+- Dozvoljeno je samo čitanje: `git fetch`, `git log`, `git diff`, pregled fajlova.
+- Zabranjeno: izmena fajlova, `commit`, `push`, `rebase`, `reset`, novi branch, `stash`, brisanje.
+- Svaka izmena ide u `CC-platform`.
+
+## Anti-patterns (ne raditi)
+
+- Ne menjati `collision-clean` da bi se „vratile“ ili dopunile izmene. Ako nešto fali, uradi to u `CC-platform`.
+- Ne deploy-ovati direktno sa `collision-clean` na Loopiju dok je dogovor da produkcija ide iz CC-platform.
+- Ne mešati Docker workflow u CC-platform lokalni setup.
+- Ne commit-ovati FTP lozinke, `.env`, ili `_ftp_sync` skripte sa hardkodovanim kredencijalima.

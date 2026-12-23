@@ -33,7 +33,7 @@ return new class extends Migration
 
         if (! Schema::hasColumn('ugovor_gk_kolicina_realizacijas', 'mesec')) {
             Schema::table('ugovor_gk_kolicina_realizacijas', function (Blueprint $table) {
-                $table->string('mesec', 7)->nullable()->after('ugovor_gk_kolicina_id');
+                $table->string('mesec', 7)->nullable();
             });
         }
 
@@ -52,7 +52,25 @@ return new class extends Migration
                 // already nullable
             }
 
-            if (Schema::hasTable('situacija_ulazna')) {
+            if (DB::getDriverName() === 'sqlite') {
+                $query = DB::table('ugovor_gk_kolicina_realizacijas as r')
+                    ->where(function ($q) {
+                        $q->whereNull('r.mesec')->orWhere('r.mesec', '');
+                    });
+                if (Schema::hasTable('situacija_ulazna')) {
+                    $query->leftJoin('situacija_ulazna as s', 's.id', '=', 'r.situacija_ulazna_id')
+                        ->select('r.id', 's.datum', 's.datum_izdavanja', 'r.created_at');
+                } else {
+                    $query->select('r.id', 'r.created_at');
+                }
+                foreach ($query->get() as $row) {
+                    $source = $row->datum ?? $row->datum_izdavanja ?? $row->created_at ?? null;
+                    $mesec = $source ? substr((string) $source, 0, 7) : null;
+                    if ($mesec) {
+                        DB::table('ugovor_gk_kolicina_realizacijas')->where('id', $row->id)->update(['mesec' => $mesec]);
+                    }
+                }
+            } elseif (Schema::hasTable('situacija_ulazna')) {
                 DB::statement("
                     UPDATE ugovor_gk_kolicina_realizacijas r
                     LEFT JOIN situacija_ulazna s ON s.id = r.situacija_ulazna_id

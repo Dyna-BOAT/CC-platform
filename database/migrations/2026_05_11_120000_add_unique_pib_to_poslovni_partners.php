@@ -24,8 +24,10 @@ return new class extends Migration {
                     ->orWhere('pib', '-')
                     ->orWhere('pib', '/')
                     ->orWhere('pib', 'n/a')
-                    ->orWhere('pib', 'N/A')
-                    ->orWhereRaw('pib REGEXP "^[[:space:]]*$"');
+                    ->orWhere('pib', 'N/A');
+                if (DB::getDriverName() !== 'sqlite') {
+                    $q->orWhereRaw('pib REGEXP "^[[:space:]]*$"');
+                }
             })
             ->update(['pib' => null]);
 
@@ -65,8 +67,7 @@ return new class extends Migration {
         }
 
         // 4) Dodaj unique indeks ako još nije dodat.
-        $alreadyHasIndex = collect(DB::select("SHOW INDEX FROM poslovni_partners"))
-            ->contains(fn ($row) => $row->Key_name === 'poslovni_partners_pib_unique');
+        $alreadyHasIndex = $this->pibUniqueIndexExists();
 
         if (!$alreadyHasIndex) {
             Schema::table('poslovni_partners', function (Blueprint $table) {
@@ -77,13 +78,23 @@ return new class extends Migration {
 
     public function down(): void
     {
-        $hasIndex = collect(DB::select("SHOW INDEX FROM poslovni_partners"))
-            ->contains(fn ($row) => $row->Key_name === 'poslovni_partners_pib_unique');
+        $hasIndex = $this->pibUniqueIndexExists();
 
         if ($hasIndex) {
             Schema::table('poslovni_partners', function (Blueprint $table) {
                 $table->dropUnique('poslovni_partners_pib_unique');
             });
         }
+    }
+
+    private function pibUniqueIndexExists(): bool
+    {
+        if (DB::getDriverName() === 'sqlite') {
+            return collect(DB::select("PRAGMA index_list('poslovni_partners')"))
+                ->contains(fn ($row) => $row->name === 'poslovni_partners_pib_unique');
+        }
+
+        return collect(DB::select('SHOW INDEX FROM poslovni_partners'))
+            ->contains(fn ($row) => $row->Key_name === 'poslovni_partners_pib_unique');
     }
 };

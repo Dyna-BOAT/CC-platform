@@ -12,7 +12,7 @@ return new class extends Migration
         if (Schema::hasColumn('kontakt_osobas', 'inactive')) return;
 
         Schema::table('kontakt_osobas', function (Blueprint $table) {
-            $table->boolean('inactive')->default(false)->after('pozicija');
+            $table->boolean('inactive')->default(false);
             $table->index('inactive');
         });
     }

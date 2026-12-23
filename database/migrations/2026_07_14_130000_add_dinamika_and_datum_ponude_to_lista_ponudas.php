@@ -14,13 +14,13 @@ return new class extends Migration
 
         Schema::table('lista_ponudas', function (Blueprint $table) {
             if (! Schema::hasColumn('lista_ponudas', 'dinamika_placanja')) {
-                $table->text('dinamika_placanja')->nullable()->after('razlog_odbijanja');
+                $table->text('dinamika_placanja')->nullable();
             }
             if (! Schema::hasColumn('lista_ponudas', 'datum_ponude')) {
-                $table->date('datum_ponude')->nullable()->after('datum_slanja_ponude');
+                $table->date('datum_ponude')->nullable();
             }
             if (! Schema::hasColumn('lista_ponudas', 'poslovni_partner_name')) {
-                $table->string('poslovni_partner_name')->nullable()->after('poslovni_partner_id');
+                $table->string('poslovni_partner_name')->nullable();
             }
         });
     }

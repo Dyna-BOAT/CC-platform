@@ -15,7 +15,7 @@ return new class extends Migration
     {
         Schema::table('nalogs', function (Blueprint $table) {
             if (!Schema::hasColumn('nalogs', 'status')) {
-                $table->string('status')->default('Poruceno')->after('naziv_konta');
+                $table->string('status')->default('Poruceno');
             }
         });
     }

@@ -14,7 +14,7 @@ return new class extends Migration
 
         Schema::table('project_licna_kartas', function (Blueprint $table) {
             if (! Schema::hasColumn('project_licna_kartas', 'op_lokacija')) {
-                $table->text('op_lokacija')->nullable()->after('project_id');
+                $table->text('op_lokacija')->nullable();
             }
         });
     }

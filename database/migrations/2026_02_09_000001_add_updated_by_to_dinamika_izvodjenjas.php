@@ -14,7 +14,7 @@ return new class extends Migration
         if (Schema::hasTable('dinamika_izvodjenjas')) {
             Schema::table('dinamika_izvodjenjas', function (Blueprint $table) {
                 if (!Schema::hasColumn('dinamika_izvodjenjas', 'updated_by')) {
-                    $table->unsignedBigInteger('updated_by')->nullable()->after('user_id');
+                    $table->unsignedBigInteger('updated_by')->nullable();
                 }
             });
         }

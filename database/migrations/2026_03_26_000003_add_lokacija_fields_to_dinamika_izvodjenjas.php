@@ -10,16 +10,16 @@ return new class extends Migration
     {
         Schema::table('dinamika_izvodjenjas', function (Blueprint $table) {
             if (!Schema::hasColumn('dinamika_izvodjenjas', 'lokacija_na_objektu_opis')) {
-                $table->text('lokacija_na_objektu_opis')->nullable()->after('napomene');
+                $table->text('lokacija_na_objektu_opis')->nullable();
             }
             if (!Schema::hasColumn('dinamika_izvodjenjas', 'lokacija_na_objektu_slika')) {
-                $table->string('lokacija_na_objektu_slika')->nullable()->after('lokacija_na_objektu_opis');
+                $table->string('lokacija_na_objektu_slika')->nullable();
             }
             if (!Schema::hasColumn('dinamika_izvodjenjas', 'lokacija_pin_x')) {
-                $table->decimal('lokacija_pin_x', 10, 4)->nullable()->after('lokacija_na_objektu_slika');
+                $table->decimal('lokacija_pin_x', 10, 4)->nullable();
             }
             if (!Schema::hasColumn('dinamika_izvodjenjas', 'lokacija_pin_y')) {
-                $table->decimal('lokacija_pin_y', 10, 4)->nullable()->after('lokacija_pin_x');
+                $table->decimal('lokacija_pin_y', 10, 4)->nullable();
             }
         });
     }

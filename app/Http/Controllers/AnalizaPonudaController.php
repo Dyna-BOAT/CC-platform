@@ -19,6 +19,7 @@ use App\Support\ProjectListAccess;
 use App\Support\TenderTeamAccess;
 use App\Support\UpitPonudaAccess;
 use App\Services\PlanNabavka\SyncPlanNabavkaFromListaPonuda;
+use App\Services\Ponude\LocalPonudaFileStore;
 use App\Services\Ponude\OdobrenaPonudaApprovalNotifier;
 use App\Services\Ponude\PonudaObradaActivityLogger;
 use Illuminate\Http\Request;
@@ -992,7 +993,12 @@ class AnalizaPonudaController extends Controller
 
         if ($request->hasFile('dokument_ponude')) {
             $tenderStorage = new \App\Http\Adapter\TenderStorage();
-            $uploaded = $tenderStorage->uploadFilesToPonuda([$request->file('dokument_ponude')]);
+            $uploaded = $tenderStorage->isConfigured()
+                ? $tenderStorage->uploadFilesToPonuda([$request->file('dokument_ponude')])
+                : app(LocalPonudaFileStore::class)->storeMany(
+                    [$request->file('dokument_ponude')],
+                    'ponuda-dokumenti/'.((int) $tender->id).'/'.((int) $ponuda->id)
+                );
 
             if (!empty($uploaded)) {
                 \App\Models\PonudaDokument::create([
@@ -1031,7 +1037,12 @@ class AnalizaPonudaController extends Controller
 
         $tenderStorage = new \App\Http\Adapter\TenderStorage();
         $file = $request->file('saglasnost_file');
-        $uploaded = $tenderStorage->uploadFilesToPonuda([$file], 'Saglasnosti');
+        $uploaded = $tenderStorage->isConfigured()
+            ? $tenderStorage->uploadFilesToPonuda([$file], 'Saglasnosti')
+            : app(LocalPonudaFileStore::class)->storeMany(
+                [$file],
+                'ponuda-dokumenti/saglasnosti/'.((int) $document->id)
+            );
 
         if (empty($uploaded)) {
             return back()->with('error', 'Upload saglasnosti nije uspeo.');
@@ -1078,7 +1089,23 @@ class AnalizaPonudaController extends Controller
         };
 
         if (! $fileId) {
-            abort(404, 'Dokument nema Drive fajl.');
+            abort(404, 'Dokument nema fajl.');
+        }
+
+        if (LocalPonudaFileStore::isLocalId((string) $fileId)) {
+            try {
+                $path = app(LocalPonudaFileStore::class)->absolutePath((string) $fileId);
+            } catch (\Throwable $e) {
+                abort(404, 'Lokalni fajl ponude ne postoji.');
+            }
+            $mime = mime_content_type($path) ?: 'application/octet-stream';
+
+            return response()->file($path, [
+                'Content-Type' => $mime,
+                'Content-Disposition' => 'inline; filename="'.addslashes((string) ($name ?: 'dokument')).'"',
+                'Cache-Control' => 'private, max-age=60',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
         }
 
         try {

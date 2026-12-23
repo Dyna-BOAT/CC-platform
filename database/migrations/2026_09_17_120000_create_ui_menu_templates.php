@@ -20,7 +20,7 @@ return new class extends Migration
         });
 
         Schema::table('users', function (Blueprint $table) {
-            $table->string('menu_template_code', 40)->nullable()->after('is_active')->index();
+            $table->string('menu_template_code', 40)->nullable()->index();
         });
 
         DB::table('ui_menu_templates')->insert([

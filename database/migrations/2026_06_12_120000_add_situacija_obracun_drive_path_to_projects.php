@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('projects', function (Blueprint $table) {
-            $table->string('situacija_obracun_drive_path', 512)->nullable()->after('google_folder_id');
+            $table->string('situacija_obracun_drive_path', 512)->nullable();
         });
     }
 

@@ -10,13 +10,13 @@ return new class extends Migration
     {
         Schema::table('ponuda_dokuments', function (Blueprint $table) {
             if (! Schema::hasColumn('ponuda_dokuments', 'odobrio_ime')) {
-                $table->string('odobrio_ime', 191)->nullable()->after('odobrio_user_id');
+                $table->string('odobrio_ime', 191)->nullable();
             }
         });
 
         Schema::table('lista_ponudas', function (Blueprint $table) {
             if (! Schema::hasColumn('lista_ponudas', 'odobrio_ime')) {
-                $table->string('odobrio_ime', 191)->nullable()->after('odobrio_user_id');
+                $table->string('odobrio_ime', 191)->nullable();
             }
         });
     }

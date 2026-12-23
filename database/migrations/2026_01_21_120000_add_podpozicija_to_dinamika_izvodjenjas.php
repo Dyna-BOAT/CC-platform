@@ -15,7 +15,7 @@ return new class extends Migration
             if (!Schema::hasColumn('dinamika_izvodjenjas', 'podpozicija_radova_id')) {
                 $table->foreignId('podpozicija_radova_id')
                     ->nullable()
-                    ->after('pozicija_radova_id')
+                    
                     ->constrained('podpozicija_radovas')
                     ->nullOnDelete();
             }

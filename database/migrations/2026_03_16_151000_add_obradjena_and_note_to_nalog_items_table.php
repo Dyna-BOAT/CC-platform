@@ -9,8 +9,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('nalog_items', function (Blueprint $table) {
-            $table->boolean('obradjena')->default(false)->after('napomena');
-            $table->text('napomena_obrade')->nullable()->after('obradjena');
+            $table->boolean('obradjena')->default(false);
+            $table->text('napomena_obrade')->nullable();
         });
     }
 

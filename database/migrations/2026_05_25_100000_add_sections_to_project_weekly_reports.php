@@ -13,7 +13,7 @@ return new class extends Migration {
 
         Schema::table('project_weekly_reports', function (Blueprint $table) {
             if (! Schema::hasColumn('project_weekly_reports', 'sections')) {
-                $table->json('sections')->nullable()->after('plan_naredne_nedelje');
+                $table->json('sections')->nullable();
             }
         });
     }

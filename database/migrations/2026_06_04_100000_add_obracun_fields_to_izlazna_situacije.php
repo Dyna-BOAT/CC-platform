@@ -11,10 +11,10 @@ return new class extends Migration
         if (Schema::hasTable('ugovor_investitors')) {
             Schema::table('ugovor_investitors', function (Blueprint $table) {
                 if (! Schema::hasColumn('ugovor_investitors', 'retencija_dobro_izvrsenje_procenat')) {
-                    $table->decimal('retencija_dobro_izvrsenje_procenat', 5, 2)->nullable()->after('garancija_dobro_izvrsenje_posla');
+                    $table->decimal('retencija_dobro_izvrsenje_procenat', 5, 2)->nullable();
                 }
                 if (! Schema::hasColumn('ugovor_investitors', 'primopredaja_datum')) {
-                    $table->date('primopredaja_datum')->nullable()->after('primopredaja');
+                    $table->date('primopredaja_datum')->nullable();
                 }
             });
         }
@@ -22,7 +22,7 @@ return new class extends Migration
         if (Schema::hasTable('situacija_izlazna')) {
             Schema::table('situacija_izlazna', function (Blueprint $table) {
                 if (! Schema::hasColumn('situacija_izlazna', 'obracun_json')) {
-                    $table->json('obracun_json')->nullable()->after('vrednost');
+                    $table->json('obracun_json')->nullable();
                 }
             });
         }

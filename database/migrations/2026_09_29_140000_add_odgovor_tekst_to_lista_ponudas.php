@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::table('lista_ponudas', function (Blueprint $table) {
             if (! Schema::hasColumn('lista_ponudas', 'odgovor_tekst')) {
-                $table->longText('odgovor_tekst')->nullable()->after('email_body');
+                $table->longText('odgovor_tekst')->nullable();
             }
         });
     }

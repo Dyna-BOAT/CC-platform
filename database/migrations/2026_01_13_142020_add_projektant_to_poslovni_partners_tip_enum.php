@@ -12,7 +12,8 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (! Schema::hasColumn('poslovni_partners', 'tip')) {
+        // tip is not created by the base table migration. Skip on a fresh database.
+        if (! Schema::hasTable('poslovni_partners') || ! Schema::hasColumn('poslovni_partners', 'tip')) {
             return;
         }
 

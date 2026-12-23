@@ -2732,15 +2732,19 @@ class PlanPodugovaranjaController extends Controller
                     'user_id' => (string) auth()->id(),
                     'parent_id' => '0',
                     'status' => 'planirano',
-                    'sifra_ugovaranja' => $sifra !== '' ? $sifra : null,
                     'grupa_radova_id' => $first->grupa_radova_id,
                     'vrsta_radova_id' => $first->vrsta_radova_id,
                     'pozicija_radova_id' => $first->pozicija_radova_id,
+                    ...(Schema::hasColumn('plan_ugovaranjas', 'sifra_ugovaranja')
+                        ? ['sifra_ugovaranja' => $sifra !== '' ? $sifra : null]
+                        : []),
                     ...(Schema::hasColumn('plan_ugovaranjas', 'podpozicija_radova_id')
                         ? ['podpozicija_radova_id' => $first->podpozicija_radova_id]
                         : []),
                     'pocetak_ir' => $dinamike->min('pocetak_ir'),
-                    'kraj_ir' => $dinamike->max('kraj_ir'),
+                    ...(Schema::hasColumn('plan_ugovaranjas', 'kraj_ir')
+                        ? ['kraj_ir' => $dinamike->max('kraj_ir')]
+                        : []),
                     'verzija_dinamike_br' => $verzija,
                     'opis' => 'Plan podugovaranja (auto) — ' . \Illuminate\Support\Str::limit((string) ($first->opis_radova ?? ''), 60),
                 ];
@@ -2899,7 +2903,9 @@ class PlanPodugovaranjaController extends Controller
                 ->get(['pocetak_ir', 'kraj_ir']);
             if ($remaining->isNotEmpty()) {
                 $plan->pocetak_ir = $remaining->min('pocetak_ir');
-                $plan->kraj_ir = $remaining->max('kraj_ir');
+                if (Schema::hasColumn('plan_ugovaranjas', 'kraj_ir')) {
+                    $plan->kraj_ir = $remaining->max('kraj_ir');
+                }
             }
 
             $plan->save();

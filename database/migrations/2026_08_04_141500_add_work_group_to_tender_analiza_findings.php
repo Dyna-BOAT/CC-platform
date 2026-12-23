@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::table('tender_dokumentacija_analiza_findings', function (Blueprint $table) {
             if (! Schema::hasColumn('tender_dokumentacija_analiza_findings', 'work_group')) {
-                $table->string('work_group', 32)->nullable()->after('category');
+                $table->string('work_group', 32)->nullable();
                 $table->index(['analiza_id', 'work_group'], 'tdaf_analiza_wg_idx');
             }
         });

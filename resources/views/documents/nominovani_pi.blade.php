@@ -18,10 +18,10 @@
         <table class="table table-bordered">
             <tr>
                 <td style="width: 150px; text-align:center;" rowspan="3">
-                    <img src="{{ asset('images/SC_logo_dva_reda.jpg') }}" alt="Logo" style="max-width:120px;">
-                    <input type="hidden" name="logo" value="{{ asset('images/SC_logo_crna_slova.png') }}">
+                    <img src="{{ $companyBrandLogo ?? asset('images/SC_logo_crna_slova.png') }}" alt="{{ $companyBrandName ?? 'Logo' }}" style="max-width:140px;max-height:72px;object-fit:contain;">
+                    <input type="hidden" name="logo" value="{{ $companyBrandLogo ?? asset('images/SC_logo_crna_slova.png') }}">
                 </td>
-                <td><strong>STRUCTURA CONCEPT d.o.o. Beograd – Generalni izvođač</strong></td>
+                <td><strong>{{ $companyBrandName ?? 'Structura Concept' }}</strong></td>
             </tr>
             <tr>
                 <td><strong>LISTA PODIZVOĐAČA</strong></td>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CommunicationPlan;
+use App\Services\CompanyBrandService;
 use App\Models\Project;
 use App\Models\Tender;
 use App\Models\User;
@@ -75,7 +76,7 @@ class CommunicationPlanController extends Controller
 
                 CommunicationPlan::create($request->except('selected_users') + [
                     'user_id' => $id,
-                    'company_name' => 'Structura Concept',
+                    'company_name' => app(CompanyBrandService::class)->displayName(),
                     'name' => $user->name,
                     'email' => $user->email,
                     'phone' => $user->phone,
@@ -174,7 +175,7 @@ class CommunicationPlanController extends Controller
             CommunicationPlan::create([
                 'tender_id' => $tenderId,
                 'user_id' => $userId,
-                'company_name' => 'Structura Concept',
+                'company_name' => app(CompanyBrandService::class)->displayName(),
                 'name' => $user->name,
                 'email' => $user->email,
                 'phone' => $user->phone,

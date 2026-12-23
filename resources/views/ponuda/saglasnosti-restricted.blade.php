@@ -56,7 +56,7 @@
                                         <div class="small">{{ number_format((float) $document->ponuda->vrednost_radova, 2, ',', '.') }} {{ $document->ponuda->valuta_placanja }}</div>
                                     @endif
                                     @if($document->google_file_id)
-                                        <a href="https://drive.google.com/file/d/{{ $document->google_file_id }}/view" target="_blank" rel="noopener">{{ $document->filename ?: 'Dokument' }}</a>
+                                        <a href="{{ $document->storedFileOpenUrl($document->google_file_id) }}" target="_blank" rel="noopener">{{ $document->filename ?: 'Dokument' }}</a>
                                     @else
                                         <span>{{ $document->filename ?: 'Postoji' }}</span>
                                     @endif

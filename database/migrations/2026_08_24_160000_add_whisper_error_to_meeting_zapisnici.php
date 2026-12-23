@@ -16,7 +16,7 @@ return new class extends Migration
         }
 
         Schema::table('meeting_zapisnici', function (Blueprint $table) {
-            $table->text('whisper_error')->nullable()->after('whisper_status');
+            $table->text('whisper_error')->nullable();
         });
     }
 

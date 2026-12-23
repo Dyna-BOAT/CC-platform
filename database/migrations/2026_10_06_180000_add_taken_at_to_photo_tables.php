@@ -10,12 +10,12 @@ return new class extends Migration
     {
         if (Schema::hasTable('user_photos') && ! Schema::hasColumn('user_photos', 'taken_at')) {
             Schema::table('user_photos', function (Blueprint $table) {
-                $table->timestamp('taken_at')->nullable()->after('picked_at');
+                $table->timestamp('taken_at')->nullable();
             });
         }
         if (Schema::hasTable('report_photo_attachments') && ! Schema::hasColumn('report_photo_attachments', 'taken_at')) {
             Schema::table('report_photo_attachments', function (Blueprint $table) {
-                $table->timestamp('taken_at')->nullable()->after('picked_at');
+                $table->timestamp('taken_at')->nullable();
             });
         }
     }

@@ -9,9 +9,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('dinamika_izvodjenjas', function (Blueprint $table) {
-            $table->enum('status_verzije', ['draft', 'confirmed'])->default('draft')->after('verzija_br');
-            $table->timestamp('potvrdjena_verzija_at')->nullable()->after('status_verzije');
-            $table->unsignedBigInteger('potvrdio_user_id')->nullable()->after('potvrdjena_verzija_at');
+            $table->enum('status_verzije', ['draft', 'confirmed'])->default('draft');
+            $table->timestamp('potvrdjena_verzija_at')->nullable();
+            $table->unsignedBigInteger('potvrdio_user_id')->nullable();
             
             $table->foreign('potvrdio_user_id')
                 ->references('id')

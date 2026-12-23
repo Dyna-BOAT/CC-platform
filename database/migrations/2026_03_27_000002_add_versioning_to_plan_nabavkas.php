@@ -10,35 +10,35 @@ return new class extends Migration
     {
         Schema::table('plan_nabavkas', function (Blueprint $table) {
             if (!Schema::hasColumn('plan_nabavkas', 'verzija_br')) {
-                $table->integer('verzija_br')->default(1)->after('tender_id');
+                $table->integer('verzija_br')->default(1);
             }
             if (!Schema::hasColumn('plan_nabavkas', 'status_verzije')) {
-                $table->string('status_verzije', 20)->default('draft')->after('verzija_br');
+                $table->string('status_verzije', 20)->default('draft');
             }
             if (!Schema::hasColumn('plan_nabavkas', 'tip_verzije')) {
-                $table->string('tip_verzije', 20)->nullable()->after('status_verzije');
+                $table->string('tip_verzije', 20)->nullable();
             }
             if (!Schema::hasColumn('plan_nabavkas', 'copied_from_id')) {
-                $table->unsignedBigInteger('copied_from_id')->nullable()->after('tip_verzije');
+                $table->unsignedBigInteger('copied_from_id')->nullable();
                 $table->foreign('copied_from_id')->references('id')->on('plan_nabavkas')->nullOnDelete();
             }
             if (!Schema::hasColumn('plan_nabavkas', 'is_changed')) {
-                $table->boolean('is_changed')->default(false)->after('copied_from_id');
+                $table->boolean('is_changed')->default(false);
             }
             if (!Schema::hasColumn('plan_nabavkas', 'potvrdjena_verzija_at')) {
-                $table->timestamp('potvrdjena_verzija_at')->nullable()->after('is_changed');
+                $table->timestamp('potvrdjena_verzija_at')->nullable();
             }
             if (!Schema::hasColumn('plan_nabavkas', 'potvrdio_user_id')) {
-                $table->unsignedBigInteger('potvrdio_user_id')->nullable()->after('potvrdjena_verzija_at');
+                $table->unsignedBigInteger('potvrdio_user_id')->nullable();
             }
             if (!Schema::hasColumn('plan_nabavkas', 'import_file_name')) {
-                $table->string('import_file_name')->nullable()->after('potvrdio_user_id');
+                $table->string('import_file_name')->nullable();
             }
             if (!Schema::hasColumn('plan_nabavkas', 'import_file_google_id')) {
-                $table->string('import_file_google_id')->nullable()->after('import_file_name');
+                $table->string('import_file_google_id')->nullable();
             }
             if (!Schema::hasColumn('plan_nabavkas', 'import_date')) {
-                $table->timestamp('import_date')->nullable()->after('import_file_google_id');
+                $table->timestamp('import_date')->nullable();
             }
         });
     }

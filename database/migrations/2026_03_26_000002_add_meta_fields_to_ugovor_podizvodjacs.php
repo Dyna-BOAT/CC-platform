@@ -10,22 +10,22 @@ return new class extends Migration
     {
         Schema::table('ugovor_podizvodjacs', function (Blueprint $table) {
             if (!Schema::hasColumn('ugovor_podizvodjacs', 'valuta')) {
-                $table->string('valuta', 10)->nullable()->after('vrednost');
+                $table->string('valuta', 10)->nullable();
             }
             if (!Schema::hasColumn('ugovor_podizvodjacs', 'uslovi_placanja')) {
-                $table->text('uslovi_placanja')->nullable()->after('valuta');
+                $table->text('uslovi_placanja')->nullable();
             }
             if (!Schema::hasColumn('ugovor_podizvodjacs', 'avans_iznos')) {
-                $table->decimal('avans_iznos', 18, 2)->nullable()->after('avans');
+                $table->decimal('avans_iznos', 18, 2)->nullable();
             }
             if (!Schema::hasColumn('ugovor_podizvodjacs', 'pocetak')) {
-                $table->date('pocetak')->nullable()->after('uslovi_placanja');
+                $table->date('pocetak')->nullable();
             }
             if (!Schema::hasColumn('ugovor_podizvodjacs', 'kraj')) {
-                $table->date('kraj')->nullable()->after('pocetak');
+                $table->date('kraj')->nullable();
             }
             if (!Schema::hasColumn('ugovor_podizvodjacs', 'napomene')) {
-                $table->text('napomene')->nullable()->after('kraj');
+                $table->text('napomene')->nullable();
             }
         });
     }

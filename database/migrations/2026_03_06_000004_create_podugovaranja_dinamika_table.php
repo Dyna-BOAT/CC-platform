@@ -9,6 +9,7 @@ return new class extends Migration {
     {
         Schema::create('podugovaranja_dinamika', function (Blueprint $table) {
             $table->id();
+            $table->string('document_type', 20)->default('ugovor');
             $table->unsignedBigInteger('document_id');
             $table->unsignedBigInteger('dinamika_stavka_id');
             $table->timestamps();
@@ -16,11 +17,9 @@ return new class extends Migration {
             // indexes for faster lookups
             $table->index('document_id');
             $table->index('dinamika_stavka_id');
+            $table->index(['document_type', 'document_id']);
 
-            // foreign keys if referenced tables exist
-            if (Schema::hasTable('ugovor_podizvodjacs')) {
-                $table->foreign('document_id')->references('id')->on('ugovor_podizvodjacs')->onDelete('cascade');
-            }
+            // document_id points at ugovor or anex, so it stays without a foreign key.
             if (Schema::hasTable('dinamika_izvodjenjas')) {
                 $table->foreign('dinamika_stavka_id')->references('id')->on('dinamika_izvodjenjas')->onDelete('cascade');
             }

@@ -14,7 +14,7 @@ return new class extends Migration
 
         Schema::table('situacija_izlazna', function (Blueprint $table) {
             if (! Schema::hasColumn('situacija_izlazna', 'datum_prometa')) {
-                $table->date('datum_prometa')->nullable()->after('datum_izdavanja');
+                $table->date('datum_prometa')->nullable();
             }
         });
     }

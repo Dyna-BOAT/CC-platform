@@ -14,7 +14,7 @@ return new class extends Migration
 
         Schema::table('ugovor_podizvodjacs', function (Blueprint $table) {
             if (! Schema::hasColumn('ugovor_podizvodjacs', 'created_by')) {
-                $table->unsignedBigInteger('created_by')->nullable()->after('plan_ugovaranja_id')->index();
+                $table->unsignedBigInteger('created_by')->nullable()->index();
             }
         });
     }

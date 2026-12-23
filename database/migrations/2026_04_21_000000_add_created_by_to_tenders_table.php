@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::table('tenders', function (Blueprint $table) {
             if (!Schema::hasColumn('tenders', 'created_by')) {
-                $table->unsignedBigInteger('created_by')->nullable()->after('id')->index();
+                $table->unsignedBigInteger('created_by')->nullable()->index();
             }
         });
     }

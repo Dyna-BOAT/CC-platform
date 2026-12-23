@@ -9,7 +9,7 @@ return new class extends Migration {
     public function up(): void
     {
         Schema::table('tenders', function (Blueprint $table) {
-            $table->json('sektori')->nullable()->after('sektor');
+            $table->json('sektori')->nullable();
         });
 
         if (Schema::hasColumn('tenders', 'sektor')) {

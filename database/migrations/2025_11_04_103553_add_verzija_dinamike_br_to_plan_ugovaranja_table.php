@@ -9,7 +9,7 @@ return new class extends Migration
 public function up()
 {
     Schema::table('plan_ugovaranjas', function (Blueprint $table) {
-        $table->unsignedInteger('verzija_dinamike_br')->nullable()->after('id');
+        $table->unsignedInteger('verzija_dinamike_br')->nullable();
     });
 }
 

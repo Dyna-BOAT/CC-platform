@@ -14,7 +14,7 @@ return new class extends Migration
 
         $toAdd = [];
         foreach ([
-            'grupa_radova_id' => fn (Blueprint $table) => $table->unsignedBigInteger('grupa_radova_id')->nullable()->after('napomena'),
+            'grupa_radova_id' => fn (Blueprint $table) => $table->unsignedBigInteger('grupa_radova_id')->nullable(),
             'vrsta_radova_id' => fn (Blueprint $table) => $table->unsignedBigInteger('vrsta_radova_id')->nullable(),
             'pozicija_radova_id' => fn (Blueprint $table) => $table->unsignedBigInteger('pozicija_radova_id')->nullable(),
             'podpozicija_radova_id' => fn (Blueprint $table) => $table->unsignedBigInteger('podpozicija_radova_id')->nullable(),

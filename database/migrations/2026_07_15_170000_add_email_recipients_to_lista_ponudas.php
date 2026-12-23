@@ -14,7 +14,7 @@ return new class extends Migration
 
         Schema::table('lista_ponudas', function (Blueprint $table) {
             if (! Schema::hasColumn('lista_ponudas', 'email_recipients')) {
-                $table->json('email_recipients')->nullable()->after('email_body');
+                $table->json('email_recipients')->nullable();
             }
         });
     }

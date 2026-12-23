@@ -11,10 +11,10 @@ return new class extends Migration
         if (Schema::hasTable('situacija_izlazna')) {
             Schema::table('situacija_izlazna', function (Blueprint $table) {
                 if (!Schema::hasColumn('situacija_izlazna', 'ugovor_investitor_id')) {
-                    $table->unsignedBigInteger('ugovor_investitor_id')->nullable()->index()->after('investitor_id');
+                    $table->unsignedBigInteger('ugovor_investitor_id')->nullable()->index();
                 }
                 if (!Schema::hasColumn('situacija_izlazna', 'anex_ugovor_investitor_id')) {
-                    $table->unsignedBigInteger('anex_ugovor_investitor_id')->nullable()->index()->after('ugovor_investitor_id');
+                    $table->unsignedBigInteger('anex_ugovor_investitor_id')->nullable()->index();
                 }
             });
         }
@@ -22,7 +22,7 @@ return new class extends Migration
         if (Schema::hasTable('situacija_ulazna')) {
             Schema::table('situacija_ulazna', function (Blueprint $table) {
                 if (!Schema::hasColumn('situacija_ulazna', 'ugovor_podizvodjac_id')) {
-                    $table->unsignedBigInteger('ugovor_podizvodjac_id')->nullable()->index()->after('kooperant_id');
+                    $table->unsignedBigInteger('ugovor_podizvodjac_id')->nullable()->index();
                 }
             });
         }

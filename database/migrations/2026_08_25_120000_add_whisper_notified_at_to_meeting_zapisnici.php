@@ -14,7 +14,7 @@ return new class extends Migration
 
         if (! Schema::hasColumn('meeting_zapisnici', 'whisper_notified_at')) {
             Schema::table('meeting_zapisnici', function (Blueprint $table) {
-                $table->timestamp('whisper_notified_at')->nullable()->after('whisper_error');
+                $table->timestamp('whisper_notified_at')->nullable();
             });
         }
     }

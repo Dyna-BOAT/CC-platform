@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -13,6 +14,14 @@ return new class extends Migration
         }
 
         if ($this->columnIsNullable('plan_nabavkas', 'tender_id')) {
+            return;
+        }
+
+        if (DB::getDriverName() === 'sqlite') {
+            Schema::table('plan_nabavkas', function (Blueprint $table) {
+                $table->unsignedBigInteger('tender_id')->nullable()->change();
+            });
+
             return;
         }
 
@@ -58,6 +67,13 @@ return new class extends Migration
 
     private function columnIsNullable(string $table, string $column): bool
     {
+        if (DB::getDriverName() === 'sqlite') {
+            $row = collect(DB::select('PRAGMA table_info('.$table.')'))
+                ->first(fn ($columnInfo) => $columnInfo->name === $column);
+
+            return $row !== null && (int) $row->notnull === 0;
+        }
+
         $row = DB::selectOne(
             'SELECT IS_NULLABLE FROM information_schema.COLUMNS
              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?',

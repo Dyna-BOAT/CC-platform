@@ -14,7 +14,7 @@ return new class extends Migration
 
         if (! Schema::hasColumn('meeting_zapisnici', 'email_sent_at')) {
             Schema::table('meeting_zapisnici', function (Blueprint $table) {
-                $table->timestamp('email_sent_at')->nullable()->after('status');
+                $table->timestamp('email_sent_at')->nullable();
             });
         }
     }

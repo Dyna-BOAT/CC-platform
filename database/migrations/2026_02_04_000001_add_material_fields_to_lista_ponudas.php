@@ -14,9 +14,9 @@ return new class extends Migration
     public function up()
     {
         Schema::table('lista_ponudas', function (Blueprint $table) {
-            $table->boolean('materijal')->default(false)->after('vrednost_radova');
-            $table->boolean('radimaterijal')->default(false)->after('materijal');
-            $table->boolean('rad')->default(false)->after('radimaterijal');
+            $table->boolean('materijal')->default(false);
+            $table->boolean('radimaterijal')->default(false);
+            $table->boolean('rad')->default(false);
         });
     }
 

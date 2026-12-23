@@ -10,19 +10,19 @@ return new class extends Migration
     {
         Schema::table('predmer_prepare_drafts', function (Blueprint $table) {
             if (! Schema::hasColumn('predmer_prepare_drafts', 'document_type')) {
-                $table->string('document_type', 32)->default('predmer')->after('user_id');
+                $table->string('document_type', 32)->default('predmer');
             }
             if (! Schema::hasColumn('predmer_prepare_drafts', 'version_no')) {
-                $table->unsignedInteger('version_no')->default(1)->after('document_type');
+                $table->unsignedInteger('version_no')->default(1);
             }
             if (! Schema::hasColumn('predmer_prepare_drafts', 'source_count')) {
-                $table->unsignedInteger('source_count')->default(0)->after('row_count');
+                $table->unsignedInteger('source_count')->default(0);
             }
             if (! Schema::hasColumn('predmer_prepare_drafts', 'confirmed_at')) {
-                $table->timestamp('confirmed_at')->nullable()->after('dinamika_verzija_br');
+                $table->timestamp('confirmed_at')->nullable();
             }
             if (! Schema::hasColumn('predmer_prepare_drafts', 'confirmed_by')) {
-                $table->unsignedBigInteger('confirmed_by')->nullable()->after('confirmed_at');
+                $table->unsignedBigInteger('confirmed_by')->nullable();
             }
         });
 
@@ -183,6 +183,15 @@ return new class extends Migration
     private function foreignKeyExists(string $table, string $foreignKeyName): bool
     {
         $connection = Schema::getConnection();
+        if ($connection->getDriverName() === 'sqlite') {
+            $rows = $connection->select(
+                "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?",
+                [$table]
+            );
+
+            return ! empty($rows) && str_contains((string) ($rows[0]->sql ?? ''), $foreignKeyName);
+        }
+
         $database = $connection->getDatabaseName();
 
         $result = $connection->select(
@@ -196,6 +205,15 @@ return new class extends Migration
     private function indexExists(string $table, string $indexName): bool
     {
         $connection = Schema::getConnection();
+        if ($connection->getDriverName() === 'sqlite') {
+            $rows = $connection->select(
+                "SELECT name FROM sqlite_master WHERE type = 'index' AND name = ?",
+                [$indexName]
+            );
+
+            return ! empty($rows);
+        }
+
         $database = $connection->getDatabaseName();
 
         $result = $connection->select(

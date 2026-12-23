@@ -30,6 +30,7 @@ use App\Services\OfferComparison\OfferComparisonStyledIzlaznaExporter;
 use App\Services\OfferComparison\OfferComparisonIzlaznaDraftService;
 use App\Services\OfferComparison\OfferComparisonRunner;
 use App\Services\Predmer\PredmerWorkbookPriceMask;
+use App\Services\Ponude\LocalPonudaFileStore;
 use App\Services\Ponude\PonudaObradaActivityLogger;
 use App\Services\Tender\TenderWorkGroupMapper;
 use App\Support\CellNoteHistory;
@@ -812,12 +813,13 @@ class OfferComparisonController extends Controller
                 .(count($predmerUploads) > 1 ? ' (+'.(count($predmerUploads) - 1).')' : '');
         }
 
-        // Sa tenderom: upload predmera na Drive (Analiza ponuda / Predmer investitora) radi rerun-a
+        // Sa tenderom: upload predmera na Drive (Analiza ponuda / Predmer investitora) radi rerun-a.
+        // Bez Drive-a fajl ostaje na disku (local: id) da kasniji rerun ne traži Google.
         if ($hasPredmerUpload && $tenderId && ! $localOnly) {
             $tender = Tender::find($tenderId);
-            if ($tender) {
+            $storage = new TenderStorage;
+            if ($tender && $storage->isConfigured()) {
                 $folderPath = 'Tenderi/'.$tender->name.'/Analiza ponuda/Predmer investitora';
-                $storage = new TenderStorage;
                 foreach ($predmerUploads as $i => $upload) {
                     try {
                         $uploaded = $storage->uploadFile($folderPath, $upload);
@@ -848,6 +850,26 @@ class OfferComparisonController extends Controller
                             'error' => $e->getMessage(),
                         ]);
                     }
+                }
+            }
+        }
+
+        if ($hasPredmerUpload && ! $predmerFileId) {
+            $stored = app(LocalPonudaFileStore::class)->storeMany(
+                $predmerUploads,
+                'predmer-investitora/'.($tenderId ?: 'bez-tendera')
+            );
+            foreach ($stored as $i => $uploaded) {
+                $predmerDriveDocs[] = [
+                    'file_id' => $uploaded['file_id'],
+                    'name' => $uploaded['name'],
+                    'url' => null,
+                ];
+                if ($i === 0) {
+                    $predmerFileId = $uploaded['file_id'];
+                    $predmerUrl = null;
+                } else {
+                    $predmerExtraFileIds[] = $uploaded['file_id'];
                 }
             }
         }

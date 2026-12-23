@@ -12,7 +12,7 @@ return new class extends Migration
             if (!Schema::hasColumn('plan_nabavkas', 'updated_by')) {
                 $table->foreignId('updated_by')
                     ->nullable()
-                    ->after('potvrdio_user_id')
+                    
                     ->constrained('users')
                     ->nullOnDelete();
             }

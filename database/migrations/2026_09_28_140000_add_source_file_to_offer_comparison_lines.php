@@ -10,10 +10,10 @@ return new class extends Migration
     {
         Schema::table('offer_comparison_lines', function (Blueprint $table) {
             if (! Schema::hasColumn('offer_comparison_lines', 'source_sheet')) {
-                $table->string('source_sheet', 191)->nullable()->after('jm');
+                $table->string('source_sheet', 191)->nullable();
             }
             if (! Schema::hasColumn('offer_comparison_lines', 'source_file')) {
-                $table->string('source_file', 255)->nullable()->after('source_sheet');
+                $table->string('source_file', 255)->nullable();
             }
         });
     }

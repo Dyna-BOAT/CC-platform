@@ -25,6 +25,9 @@ final class LocalizedNumber
         }
 
         $s = trim((string) $value);
+        if (str_starts_with($s, '=')) {
+            return null;
+        }
         if (PredmerSifra::isSpacedCode($s)) {
             return null;
         }

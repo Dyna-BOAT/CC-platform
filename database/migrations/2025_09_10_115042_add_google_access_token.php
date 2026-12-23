@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('projects', function (Blueprint $table) {
-            $table->text('google_access_token')->nullable()->after('google_refresh_token');
+            $table->text('google_access_token')->nullable();
         });
     }
 

@@ -21,7 +21,10 @@
         <a href="{{ route('meeting.zapisnik.show', $zapisnik) }}">← Nazad</a>
     </div>
 
-    <p style="text-align:center;font-weight:bold;">STRUCTURA CONCEPT</p>
+    <p style="text-align:center;">
+        <img src="{{ $companyBrandLogo ?? asset('images/SC_logo_crna_slova.png') }}" alt="{{ $companyBrandName ?? 'Logo' }}" style="max-width:220px;max-height:80px;object-fit:contain;">
+    </p>
+    <p style="text-align:center;font-weight:bold;">{{ $companyBrandName ?? 'Structura Concept' }}</p>
     <h1>{{ $zapisnik->title ?: 'Zapisnik sa sastanka' }}</h1>
 
     <dl class="meta">

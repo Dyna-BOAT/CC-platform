@@ -11,8 +11,10 @@ if (token) {
     axios.defaults.headers.common['X-CSRF-TOKEN'] = token.content;
 }
 
+const brandName = document.head.querySelector('meta[name="company-brand"]')?.content || 'Structura Concept';
+
 createInertiaApp({
-    title: (title) => (title ? `${title} · Structura` : 'Structura Concept'),
+    title: (title) => (title ? `${title} · ${brandName}` : brandName),
     resolve: (name) =>
         resolvePageComponent(`./Pages/${name}.vue`, import.meta.glob('./Pages/**/*.vue')),
     setup({ el, App, props, plugin }) {

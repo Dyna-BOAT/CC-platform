@@ -715,7 +715,7 @@
                 @endforeach
 
                 <div class="mt-3">
-                    {{ $plans->appends(request()->only(['verzija','pretraga','status','poslovni_partner_id','datum_isporuke_od','datum_isporuke_do']))->links('pagination.custom') }}
+                    {!! $plans->appends(request()->only(['verzija','pretraga','status','poslovni_partner_id','datum_isporuke_od','datum_isporuke_do']))->links('pagination.custom') !!}
                 </div>
             @else
                 <div class="alert alert-info mb-0">

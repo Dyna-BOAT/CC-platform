@@ -186,7 +186,7 @@
 
                                     <h6 class="text-primary">4.3 Poruka</h6>
                                     <ul>
-                                        <li><strong>Predmet</strong> — podrazumevano „Structura Concept - Upit za ponudu” (može se izmeniti); polje ne sme biti prazno.</li>
+                                        <li><strong>Predmet</strong> — podrazumevano „Naziv firme - Upit za ponudu” (može se izmeniti); polje ne sme biti prazno.</li>
                                         <li><strong>Tekst</strong> — slobodan sadržaj u editoru; pozdrav, potpis i šablon firme dodaju se automatski.</li>
                                     </ul>
 

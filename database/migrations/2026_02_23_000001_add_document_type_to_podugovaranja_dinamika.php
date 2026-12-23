@@ -7,8 +7,17 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration {
     public function up()
     {
+        // Table is created by a later migration. On a fresh database there is nothing to alter yet.
+        if (! Schema::hasTable('podugovaranja_dinamika')) {
+            return;
+        }
+
+        if (Schema::hasColumn('podugovaranja_dinamika', 'document_type')) {
+            return;
+        }
+
         Schema::table('podugovaranja_dinamika', function (Blueprint $table) {
-            $table->string('document_type', 20)->default('ugovor')->after('id');
+            $table->string('document_type', 20)->default('ugovor');
         });
 
         // Postojeći redovi su svi ugovori

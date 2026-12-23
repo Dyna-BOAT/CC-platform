@@ -14,13 +14,13 @@ return new class extends Migration
 
         Schema::table('ugovor_podizvodjacs', function (Blueprint $table) {
             if (! Schema::hasColumn('ugovor_podizvodjacs', 'avans_tip')) {
-                $table->string('avans_tip', 20)->nullable()->after('avans_iznos');
+                $table->string('avans_tip', 20)->nullable();
             }
             if (! Schema::hasColumn('ugovor_podizvodjacs', 'avans_osnova_datuma')) {
-                $table->string('avans_osnova_datuma', 40)->nullable()->after('avans_tip');
+                $table->string('avans_osnova_datuma', 40)->nullable();
             }
             if (! Schema::hasColumn('ugovor_podizvodjacs', 'datum_potpisivanja')) {
-                $table->date('datum_potpisivanja')->nullable()->after('avans_osnova_datuma');
+                $table->date('datum_potpisivanja')->nullable();
             }
         });
     }

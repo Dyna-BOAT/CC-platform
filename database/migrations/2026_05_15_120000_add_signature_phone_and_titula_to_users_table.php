@@ -9,10 +9,10 @@ return new class extends Migration {
     {
         Schema::table('users', function (Blueprint $table) {
             if (!Schema::hasColumn('users', 'signature_phone')) {
-                $table->string('signature_phone', 80)->nullable()->after('email_greeting');
+                $table->string('signature_phone', 80)->nullable();
             }
             if (!Schema::hasColumn('users', 'signature_titula')) {
-                $table->string('signature_titula', 255)->nullable()->after('signature_phone');
+                $table->string('signature_titula', 255)->nullable();
             }
         });
     }

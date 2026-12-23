@@ -86,7 +86,7 @@ class ZapisnikDocxExporter
         ]);
 
         $values = $this->headerValues($z);
-        $section->addText('STRUCTURA CONCEPT', ['bold' => true, 'size' => 12], ['alignment' => Jc::CENTER]);
+        $this->addBrandHeading($section, 12);
         $section->addText($values['document_title'], ['bold' => true, 'size' => 14], ['alignment' => Jc::CENTER]);
         $section->addTextBreak(1);
 
@@ -153,7 +153,7 @@ class ZapisnikDocxExporter
             'marginRight' => 1134,
         ]);
 
-        $section->addText('STRUCTURA CONCEPT', ['bold' => true, 'size' => 14], ['alignment' => Jc::CENTER]);
+        $this->addBrandHeading($section, 14);
         $section->addTextBreak(1);
         $section->addText(
             mb_strtoupper($z->title ?: 'Zapisnik sa sastanka'),
@@ -537,5 +537,20 @@ class ZapisnikDocxExporter
         if (! $ok) {
             throw new RuntimeException('Generisani Word ima neispravan XML — Microsoft Word ne može da ga otvori.');
         }
+    }
+
+    private function addBrandHeading(\PhpOffice\PhpWord\Element\Section $section, int $size): void
+    {
+        $brand = app(\App\Services\CompanyBrandService::class);
+        $logo = $brand->logoAbsolutePath();
+        if (is_file($logo)) {
+            $section->addImage($logo, [
+                'width' => 160,
+                'height' => 60,
+                'alignment' => Jc::CENTER,
+            ]);
+        }
+
+        $section->addText($brand->displayName(), ['bold' => true, 'size' => $size], ['alignment' => Jc::CENTER]);
     }
 }

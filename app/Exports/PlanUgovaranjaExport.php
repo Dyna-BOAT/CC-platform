@@ -8,6 +8,7 @@ use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithEvents;
 use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use App\Services\CompanyBrandService;
 use Maatwebsite\Excel\Concerns\Exportable;
 
 
@@ -43,7 +44,12 @@ class PlanUgovaranjaExport implements WithDrawings, WithStyles, WithEvents
         $drawing = new Drawing();
         $drawing->setName('Logo');
         $drawing->setDescription('Logo');
-        $drawing->setPath(public_path('images/SC_logo_dva_reda.jpg'));
+        $path = $this->documentLogoPath();
+        if (! is_file($path)) {
+            return [];
+        }
+
+        $drawing->setPath($path);
         $drawing->setHeight(35);
         $drawing->setCoordinates('A1');
         $drawing->setOffsetX(1);
@@ -77,7 +83,7 @@ class PlanUgovaranjaExport implements WithDrawings, WithStyles, WithEvents
                 $sheet->mergeCells('B2:C2');
                 $sheet->mergeCells('B3:C3');
 
-                $sheet->setCellValue('B1', 'STRUCTURA CONCEPT d.o.o. Beograd – Generalni izvođač');
+                $sheet->setCellValue('B1', app(CompanyBrandService::class)->displayName());
                 $sheet->setCellValue('B2', 'LISTA PODIZVOĐAČA');
                 $sheet->setCellValue('B3', 'PROJEKAT: ' . ($this->naziv_projekta ?? 'Naziv projekta nije prosleđen'));
 
@@ -119,5 +125,14 @@ class PlanUgovaranjaExport implements WithDrawings, WithStyles, WithEvents
                     ->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
             }
         ];
+    }
+
+    private function documentLogoPath(): string
+    {
+        if (is_string($this->logo) && is_file($this->logo)) {
+            return $this->logo;
+        }
+
+        return app(CompanyBrandService::class)->logoAbsolutePath();
     }
 }

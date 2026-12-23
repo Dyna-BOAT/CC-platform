@@ -310,7 +310,7 @@ class PlanUgovaranjaController extends Controller
      */
     public function downloadTemplate(Project $project)
     {
-        $logo = asset('images/SC_logo_crna_slova.png');
+        $logo = app(\App\Services\CompanyBrandService::class)->logoAbsolutePath();
 
         // Pull existing plan items for this project to prefill the template
         $items = PlanUgovaranja::where('project_id', $project->id)
@@ -720,7 +720,9 @@ class PlanUgovaranjaController extends Controller
                 ->get(['pocetak_ir', 'kraj_ir']);
             if ($remaining->isNotEmpty()) {
                 $plan->pocetak_ir = $remaining->min('pocetak_ir');
-                $plan->kraj_ir = $remaining->max('kraj_ir');
+                if (Schema::hasColumn('plan_ugovaranjas', 'kraj_ir')) {
+                    $plan->kraj_ir = $remaining->max('kraj_ir');
+                }
                 $plan->save();
             }
         });
@@ -988,6 +990,14 @@ class PlanUgovaranjaController extends Controller
                 $plan = PlanUgovaranja::find($planId);
                 if ($plan) {
                     $oldKooperant = $plan->kooperant;
+                    foreach (array_keys($itemData) as $column) {
+                        if (! in_array($column, $plan->getFillable(), true)) {
+                            continue;
+                        }
+                        if (! Schema::hasColumn('plan_ugovaranjas', $column)) {
+                            unset($itemData[$column]);
+                        }
+                    }
                     $plan->update($itemData);
                     $newKooperant = $plan->kooperant;
 

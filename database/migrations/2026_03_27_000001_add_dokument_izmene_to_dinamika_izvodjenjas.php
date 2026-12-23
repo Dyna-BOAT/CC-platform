@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::table('dinamika_izvodjenjas', function (Blueprint $table) {
             if (!Schema::hasColumn('dinamika_izvodjenjas', 'dokument_izmene_path')) {
-                $table->string('dokument_izmene_path')->nullable()->after('napomene');
+                $table->string('dokument_izmene_path')->nullable();
             }
         });
     }

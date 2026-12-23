@@ -195,6 +195,7 @@ class RoleAwareMenuService
         }
         if ($user->hasAnyRole($this->adminRoles())) {
             $items[] = $this->link('ui_templates', 'menu.templates', 'bi-layout-sidebar', route('admin.menu-templates.index'), 'admin.menu-templates.*');
+            $items[] = $this->link('company_brand', 'Izgled firme', 'bi-image', route('admin.company-brand.index'), 'admin.company-brand.*', true);
         }
 
         return $items;

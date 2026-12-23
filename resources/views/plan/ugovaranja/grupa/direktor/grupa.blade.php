@@ -182,7 +182,7 @@
                                         </div>
                                         <div class="col-12">
                                             <label>Tekst email upita kooperantima</label>
-                                            <textarea class="form-control" rows="4">Poštovani, šaljemo vam upit za dostavu ponude za radove iz grupe: {{ $item->grupa_radova }}. Molimo vas da nam dostavite vašu ponudu u što kraćem roku. Hvala unapred. Srdačan pozdrav, STRUCTURA CONCEPT d.o.o.</textarea>
+                                            <textarea class="form-control" rows="4">Poštovani, šaljemo vam upit za dostavu ponude za radove iz grupe: {{ $item->grupa_radova }}. Molimo vas da nam dostavite vašu ponudu u što kraćem roku. Hvala unapred. Srdačan pozdrav, {{ $companyBrandName ?? 'Structura Concept' }}</textarea>
                                             <div class="mt-2 col-6">
                                                 <label>Dokumenti za upit</label>
                                                 upload vise dokumenata za slanje kooperantima

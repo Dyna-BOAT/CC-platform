@@ -1993,7 +1993,8 @@ class ProjectCommunicationController extends Controller
             $ws->mergeCells('B2:'.$headerTextLastCol.'2');
             $ws->mergeCells('B3:'.$headerTextLastCol.'3');
         }
-        $ws->setCellValueExplicit('B1', 'STRUCTURA CONCEPT d.o.o. Beograd – Generalni izvođač', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        $brand = app(\App\Services\CompanyBrandService::class);
+        $ws->setCellValueExplicit('B1', $brand->displayName(), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
         $ws->setCellValueExplicit('B2', $docTitle, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
         $ws->setCellValueExplicit(
             'B3',
@@ -2009,11 +2010,11 @@ class ProjectCommunicationController extends Controller
         $ws->getRowDimension(3)->setRowHeight(18);
         $ws->getColumnDimension('A')->setWidth(18);
 
-        $logoPath = public_path('images/SC_logo_dva_reda.jpg');
+        $logoPath = $brand->logoAbsolutePath();
         if (is_file($logoPath)) {
             $drawing = new \PhpOffice\PhpSpreadsheet\Worksheet\Drawing();
             $drawing->setName('Logo');
-            $drawing->setDescription('STRUCTURA CONCEPT');
+            $drawing->setDescription($brand->displayName());
             $drawing->setPath($logoPath);
             $drawing->setHeight(35);
             $drawing->setCoordinates('A1');

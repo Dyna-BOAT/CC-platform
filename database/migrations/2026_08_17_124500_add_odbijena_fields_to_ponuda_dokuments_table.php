@@ -9,8 +9,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('ponuda_dokuments', function (Blueprint $table) {
-            $table->string('odbijena_google_file_id')->nullable()->after('revizija_filename');
-            $table->string('odbijena_filename')->nullable()->after('odbijena_google_file_id');
+            $table->string('odbijena_google_file_id')->nullable();
+            $table->string('odbijena_filename')->nullable();
         });
     }
 

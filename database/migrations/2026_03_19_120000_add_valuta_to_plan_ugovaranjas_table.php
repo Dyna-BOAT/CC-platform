@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::table('plan_ugovaranjas', function (Blueprint $table) {
             if (!Schema::hasColumn('plan_ugovaranjas', 'valuta')) {
-                $table->string('valuta', 10)->nullable()->after('vrednost_radova');
+                $table->string('valuta', 10)->nullable();
             }
         });
     }

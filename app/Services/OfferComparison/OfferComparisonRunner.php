@@ -9,6 +9,7 @@ use App\Models\OfferComparisonBid;
 use App\Models\OfferComparisonLine;
 use App\Models\OfferComparisonLineValue;
 use App\Models\Project;
+use App\Services\Ponude\LocalPonudaFileStore;
 use App\Services\Predmer\PredmerExcelReader;
 use App\Services\Predmer\PredmerRowNormalizer;
 use App\Services\Tender\TenderDokumentacijaPositionComparer;
@@ -2027,6 +2028,10 @@ class OfferComparisonRunner
     private function downloadOfferFile(?Project $project, string $fileId): array
     {
         $fileId = trim($fileId);
+        if (LocalPonudaFileStore::isLocalId($fileId)) {
+            return $this->copyLocalStoredFile($fileId);
+        }
+
         $cached = $this->readDriveFileCache($fileId);
         if ($cached !== null) {
             return $cached;
@@ -2054,6 +2059,27 @@ class OfferComparisonRunner
         $msg = $last?->getMessage() ?: 'nepoznata greška';
 
         throw new \RuntimeException('Preuzimanje sa Drive nije uspelo: '.$msg, 0, $last);
+    }
+
+    /**
+     * Offer and predmer files stored on this machine (local: id), copied to a temp path
+     * so later cleanup does not delete the stored original.
+     *
+     * @return array{path: string, name: string}
+     */
+    private function copyLocalStoredFile(string $fileId): array
+    {
+        $source = app(LocalPonudaFileStore::class)->absolutePath($fileId);
+        $ext = strtolower(pathinfo($source, PATHINFO_EXTENSION) ?: 'xlsx');
+        $temp = sys_get_temp_dir().'/offer_cmp_'.uniqid('', true).'.'.$ext;
+        if (! @copy($source, $temp)) {
+            throw new \RuntimeException('Lokalni fajl ne može da se pročita.');
+        }
+
+        return [
+            'path' => $temp,
+            'name' => basename($source),
+        ];
     }
 
     /**

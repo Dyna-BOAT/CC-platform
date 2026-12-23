@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('meeting_zapisnici', function (Blueprint $table) {
-            $table->longText('transcript_raw')->nullable()->after('transcript');
+            $table->longText('transcript_raw')->nullable();
         });
     }
 

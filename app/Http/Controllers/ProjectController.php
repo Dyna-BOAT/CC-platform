@@ -839,10 +839,28 @@ class ProjectController extends Controller
             abort(403, 'Nemate dozvolu da dodate novi projekat.');
         }
 
-        if ($request->filled('zavodni_broj')) {
-            $request->merge([
-                'name' => $request->zavodni_broj . ' ' . $request->tender_name
+        if (! $request->filled('tender_id')) {
+            $request->validate([
+                'zavodni_broj' => 'required|string|max:100',
+                'naziv' => 'required|string|max:255',
+                'investitor' => 'nullable|string|max:255',
+                'projektant' => 'nullable|string|max:255',
+                'drzava' => 'nullable|string|max:255',
+                'grad' => 'nullable|string|max:255',
+                'adresa' => 'nullable|string|max:500',
             ]);
+            $request->merge([
+                'name' => trim($request->zavodni_broj.' '.$request->naziv),
+                'tender_id' => null,
+            ]);
+        } elseif ($request->filled('zavodni_broj')) {
+            $request->merge([
+                'name' => trim($request->zavodni_broj.' '.$request->tender_name),
+            ]);
+        }
+
+        if (! $request->filled('status')) {
+            $request->merge(['status' => 'aktivan']);
         }
 
         if ($this->checkIfExists($request->name)) {
@@ -864,7 +882,9 @@ class ProjectController extends Controller
 
         return redirect()
             ->route('projects.index')
-            ->with('success', 'Project created successfully.');
+            ->with('success', $pr->tender_id
+                ? 'Project created successfully.'
+                : 'Projekat je dodat na listu.');
     }
 
     public function checkIfExists($projectName)

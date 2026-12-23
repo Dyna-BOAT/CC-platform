@@ -34,10 +34,14 @@
 
         <td>
             <small>Status</small>
+            @php
+                $statusRaw = (string) ($item->status ?? 'nije_ugovoreno');
+                $statusKey = str_replace(' ', '_', $statusRaw);
+            @endphp
             <select name="items[{{ $index }}][status]" class="form-select">
-                <option value="nije_ugovoreno" {{ $item->status == 'nije_ugovoreno' ? 'selected' : '' }}>Nije ugovoreno</option>
-                <option value="ugovoreno" {{ $item->status == 'ugovoreno' ? 'selected' : '' }}>Ugovoreno</option>
-                <option value="u_toku_ugovaranja" {{ $item->status == 'u_toku_ugovaranja' ? 'selected' : '' }}>U toku ugovaranja</option>
+                <option value="{{ $statusKey === 'nije_ugovoreno' ? $statusRaw : 'nije_ugovoreno' }}" {{ $statusKey === 'nije_ugovoreno' ? 'selected' : '' }}>Nije ugovoreno</option>
+                <option value="ugovoreno" {{ $statusKey === 'ugovoreno' ? 'selected' : '' }}>Ugovoreno</option>
+                <option value="{{ $statusKey === 'u_toku_ugovaranja' ? $statusRaw : 'u_toku_ugovaranja' }}" {{ $statusKey === 'u_toku_ugovaranja' ? 'selected' : '' }}>U toku ugovaranja</option>
             </select>
         </td>
         <td>

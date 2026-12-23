@@ -9,8 +9,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('meeting_zapisnici', function (Blueprint $table) {
-            $table->string('ai_status', 32)->nullable()->after('whisper_status');
-            $table->text('ai_error')->nullable()->after('ai_status');
+            $table->string('ai_status', 32)->nullable();
+            $table->text('ai_error')->nullable();
         });
     }
 

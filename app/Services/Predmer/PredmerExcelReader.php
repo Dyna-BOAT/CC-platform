@@ -559,10 +559,14 @@ class PredmerExcelReader
                 $map['jm'] = (int) $i;
             } elseif (str_contains($slug, 'kolicina') || $slug === 'kol' || str_contains($lower, 'količ')) {
                 $map['kolicina'] = (int) $i;
-            } elseif (str_contains($slug, 'cena') || str_contains($slug, 'jc') || str_contains($lower, 'jed_cena')) {
-                $map['cena'] = (int) $i;
-            } elseif (in_array($slug, ['ukupno', 'vrednost', 'iznos'], true) || str_contains($lower, 'ukupno')) {
+            } elseif (str_contains($slug, 'ukupn') || str_contains($lower, 'ukupn') || in_array($slug, ['vrednost', 'iznos'], true)) {
+                // „ukupna cena” sadrži i „cena” — ukupno ide pre jedinične.
                 $map['ukupno'] = (int) $i;
+            } elseif (str_contains($slug, 'cena') || str_contains($slug, 'jc') || str_contains($lower, 'jed_cena')) {
+                // „jed. Cena” inače upadne u JM jer slug počinje sa „jed”.
+                $map['cena'] = (int) $i;
+            } elseif (preg_match('/j\.?\s*m\.?/u', $lower) || preg_match('/^(jed|jm|j_m)/u', $slug) || str_contains($lower, 'jedinica') || $lower === 'mere') {
+                $map['jm'] = (int) $i;
             }
         }
 
@@ -821,11 +825,14 @@ class PredmerExcelReader
         if (str_contains($slug, 'kolicina') || $slug === 'kol') {
             return 'kolicina';
         }
-        if (str_contains($slug, 'cena') || str_contains($slug, 'jc')) {
+        if (str_contains($slug, 'ukupn') || str_contains($lower, 'ukupn') || in_array($slug, ['ukupno', 'vrednost', 'iznos'], true)) {
+            return 'ukupno';
+        }
+        if (str_contains($slug, 'cena') || str_contains($slug, 'jc') || str_contains($lower, 'jed_cena')) {
             return 'cena';
         }
-        if (in_array($slug, ['ukupno', 'vrednost', 'iznos'], true)) {
-            return 'ukupno';
+        if (preg_match('/j\.?\s*m\.?/u', $lower) || preg_match('/^(jed|jm|j_m)/', $slug) || str_contains($lower, 'jedinica')) {
+            return 'jedinica_mere';
         }
 
         return null;
@@ -833,6 +840,9 @@ class PredmerExcelReader
 
     private function looksNumeric(mixed $v): bool
     {
+        if (is_string($v) && str_contains($v, '=')) {
+            return false;
+        }
         if (is_numeric($v)) {
             return true;
         }

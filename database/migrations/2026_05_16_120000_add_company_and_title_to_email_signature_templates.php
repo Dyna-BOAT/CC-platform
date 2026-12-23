@@ -9,16 +9,16 @@ return new class extends Migration {
     {
         Schema::table('email_signature_templates', function (Blueprint $table) {
             if (!Schema::hasColumn('email_signature_templates', 'body_title')) {
-                $table->string('body_title')->nullable()->after('body_html');
+                $table->string('body_title')->nullable();
             }
             if (!Schema::hasColumn('email_signature_templates', 'company_name')) {
-                $table->string('company_name')->nullable()->after('body_title');
+                $table->string('company_name')->nullable();
             }
             if (!Schema::hasColumn('email_signature_templates', 'company_address')) {
-                $table->string('company_address')->nullable()->after('company_name');
+                $table->string('company_address')->nullable();
             }
             if (!Schema::hasColumn('email_signature_templates', 'company_website')) {
-                $table->string('company_website')->nullable()->after('company_address');
+                $table->string('company_website')->nullable();
             }
         });
     }

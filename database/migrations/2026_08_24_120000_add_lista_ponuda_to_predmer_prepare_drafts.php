@@ -14,11 +14,11 @@ return new class extends Migration
 
         Schema::table('predmer_prepare_drafts', function (Blueprint $table) {
             if (! Schema::hasColumn('predmer_prepare_drafts', 'lista_ponuda_id')) {
-                $table->unsignedBigInteger('lista_ponuda_id')->nullable()->after('project_id');
+                $table->unsignedBigInteger('lista_ponuda_id')->nullable();
                 $table->index('lista_ponuda_id', 'ppd_lista_ponuda_idx');
             }
             if (! Schema::hasColumn('predmer_prepare_drafts', 'ponuda_dokument_id')) {
-                $table->unsignedBigInteger('ponuda_dokument_id')->nullable()->after('lista_ponuda_id');
+                $table->unsignedBigInteger('ponuda_dokument_id')->nullable();
             }
         });
     }

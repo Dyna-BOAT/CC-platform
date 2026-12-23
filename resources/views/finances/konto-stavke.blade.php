@@ -421,7 +421,7 @@
 
     @if(method_exists($rows, 'links'))
         <div class="mt-3">
-            {{ $rows->links('pagination.custom') }}
+            {!! $rows->links('pagination.custom') !!}
         </div>
     @endif
 </div>

@@ -23,6 +23,15 @@
 @php
     $rolesTehDir = \App\Support\TechnicalDirectorRoles::NAMES;
     $rolesTopExec = array_merge(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Izvrsni direktor', 'Operativni direktor', 'Operativni'], $rolesTehDir);
+    $canCreateProject = auth()->user()?->hasAnyRole([
+        'admin', 'superadmin', 'Direktor', 'direktor',
+        'Izvršni direktor', 'Izvrsni direktor',
+        'Tehnicki direktor', 'Tehnički direktor',
+        'Operativni',
+        'Rukovodilac projektnog biroa',
+        'Rukovodilac sektora projektovanja',
+        'Rukovodilac službe tehnicke pripreme',
+    ]);
 @endphp
 <div class="{{ ($uiMenuTemplateCode ?? 'level_2') === 'level_2' ? 'container-fluid ui-level2-list-page' : 'container' }} mt-4">
 <h4 class="mb-4">Lista projekata</h4>
@@ -60,14 +69,21 @@
             </li>
         </ul>
 
-        @if(auth()->user()?->hasAnyRole(['Pravnik', 'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Izvrsni direktor']))
-        <a
-            href="{{ route('projects.azuriranje-ugovaranja.export-all', ['status' => 'aktivan']) }}"
-            class="btn btn-success btn-sm"
-        >
-            Export ugovaranja za aktivne projekte
-        </a>
-        @endif
+        <div class="d-flex flex-wrap gap-2">
+            @if($canCreateProject)
+            <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createProjectModal">
+                <i class="bi bi-plus-lg me-1"></i> Novi projekat
+            </button>
+            @endif
+            @if(auth()->user()?->hasAnyRole(['Pravnik', 'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Izvrsni direktor']))
+            <a
+                href="{{ route('projects.azuriranje-ugovaranja.export-all', ['status' => 'aktivan']) }}"
+                class="btn btn-success btn-sm"
+            >
+                Export ugovaranja za aktivne projekte
+            </a>
+            @endif
+        </div>
     </div>
 
     <div class="tab-content" id="projectsStatusTabsContent">
@@ -161,26 +177,49 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 @endpush
 
-<!-- Modal za dodavanje novog projekta -->
-@if(auth()->user()->hasAnyRole(array_merge($rolesTopExec, ['izvrsni', 'Rukovodilac projektnog biroa'])))
+@if($canCreateProject)
 <div class="modal fade" id="createProjectModal" tabindex="-1" aria-labelledby="createProjectModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <!-- <h5 class="modal-title" id="createProjectModalLabel">Dodaj novi projekat</h5> -->
+                <h5 class="modal-title" id="createProjectModalLabel">Novi projekat</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
             </div>
             <form method="POST" action="{{ route('projects.store') }}">
                 @csrf
+                <input type="hidden" name="bez_tendera" value="1">
                 <div class="modal-body">
-                    <div class="mb-3">
-                        <label class="form-label">Naziv projekta</label>
-                        <input type="text" name="name" class="form-control" required>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label" for="novi_zavodni_broj">Zavodni broj</label>
+                            <input type="text" name="zavodni_broj" id="novi_zavodni_broj" class="form-control" value="{{ old('bez_tendera') ? old('zavodni_broj') : '' }}" required>
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label" for="novi_naziv">Naziv</label>
+                            <input type="text" name="naziv" id="novi_naziv" class="form-control" value="{{ old('bez_tendera') ? old('naziv') : '' }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="novi_investitor">Investitor</label>
+                            <input type="text" name="investitor" id="novi_investitor" class="form-control" value="{{ old('bez_tendera') ? old('investitor') : '' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="novi_projektant">Projektant</label>
+                            <input type="text" name="projektant" id="novi_projektant" class="form-control" value="{{ old('bez_tendera') ? old('projektant') : '' }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="novi_drzava">Država</label>
+                            <input type="text" name="drzava" id="novi_drzava" class="form-control" value="{{ old('bez_tendera') ? old('drzava') : '' }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="novi_grad">Grad</label>
+                            <input type="text" name="grad" id="novi_grad" class="form-control" value="{{ old('bez_tendera') ? old('grad') : '' }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="novi_adresa">Adresa</label>
+                            <input type="text" name="adresa" id="novi_adresa" class="form-control" value="{{ old('bez_tendera') ? old('adresa') : '' }}">
+                        </div>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label">Investitor</label>
-                        <input type="text" name="investitor" class="form-control" required>
-                    </div>
+                    <p class="form-text mb-0 mt-3">Ime na listi biće zavodni broj i naziv. Projekat nema tender. Status je aktivan.</p>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
@@ -190,6 +229,16 @@ document.addEventListener('DOMContentLoaded', function () {
         </div>
     </div>
 </div>
+@if(isset($errors) && $errors->any() && old('bez_tendera'))
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const modal = document.getElementById('createProjectModal');
+    if (modal && window.bootstrap) {
+        window.bootstrap.Modal.getOrCreateInstance(modal).show();
+    }
+});
+</script>
+@endif
 @endif
 
 @endsection

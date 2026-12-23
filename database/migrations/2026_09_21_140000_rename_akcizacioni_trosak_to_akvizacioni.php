@@ -25,7 +25,7 @@ return new class extends Migration
 
         if (! $hasNew) {
             Schema::table('dinamika_izvodjenjas', function (Blueprint $table) {
-                $table->boolean('akvizacioni_trosak')->default(false)->after('label')->index();
+                $table->boolean('akvizacioni_trosak')->default(false)->index();
             });
         }
     }

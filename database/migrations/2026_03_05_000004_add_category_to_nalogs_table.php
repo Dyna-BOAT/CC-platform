@@ -15,7 +15,7 @@ return new class extends Migration
 
         Schema::table('nalogs', function (Blueprint $table) {
             if (!Schema::hasColumn('nalogs', 'category')) {
-                $table->string('category')->nullable()->after('dokument');
+                $table->string('category')->nullable();
             }
         });
 

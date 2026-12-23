@@ -15,7 +15,7 @@ return new class extends Migration
 
         if (! Schema::hasColumn('account_mappings', 'report_type')) {
             Schema::table('account_mappings', function (Blueprint $table) {
-                $table->string('report_type', 32)->nullable()->after('description')->index();
+                $table->string('report_type', 32)->nullable()->index();
             });
         }
 

@@ -36,23 +36,25 @@ class ListaPonudaDocumentUploader
 
         if ($this->usesProjectDrive($project)) {
             $uploaded = $this->uploadToProjectDrive($project, $files, $folderPath);
-        } elseif ($this->usesTenderDriveForProject($project, $lista)) {
+        } elseif ($this->tenderStorage->isConfigured() && $this->usesTenderDriveForProject($project, $lista)) {
             $uploaded = $this->tenderStorage->uploadFilesToPonuda($files, $folderPath);
             $tenderId = (int) ($project?->tender_id ?? $lista->tender_id);
             $tender = Tender::query()->findOrFail($tenderId);
             $this->registerTenderDocuments($tender, $folderPath, $uploaded);
         } else {
-            throw new \RuntimeException(
-                'Nema povezan Google Drive folder ni na projektu ni na tenderu. '
-                .'Poveži Drive pa ponovo uploaduj dokument.'
+            $uploaded = app(LocalPonudaFileStore::class)->storeMany(
+                $files,
+                'ponuda-dokumenti/'.((int) ($lista->tender_id ?: 0)).'/'.((int) $lista->id)
             );
         }
 
         foreach ($uploaded as &$row) {
             $row['drive_path'] = $folderPath;
-            $row['link'] = ! empty($row['file_id'])
-                ? 'https://drive.google.com/file/d/'.$row['file_id'].'/view'
-                : ($row['webViewLink'] ?? null);
+            $row['link'] = LocalPonudaFileStore::isLocalId($row['file_id'] ?? null)
+                ? null
+                : (! empty($row['file_id'])
+                    ? 'https://drive.google.com/file/d/'.$row['file_id'].'/view'
+                    : ($row['webViewLink'] ?? null));
         }
         unset($row);
 

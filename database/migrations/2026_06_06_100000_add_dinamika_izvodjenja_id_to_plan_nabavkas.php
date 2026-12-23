@@ -12,7 +12,7 @@ return new class extends Migration
             if (! Schema::hasColumn('plan_nabavkas', 'dinamika_izvodjenja_id')) {
                 $table->foreignId('dinamika_izvodjenja_id')
                     ->nullable()
-                    ->after('copied_from_id')
+                    
                     ->constrained('dinamika_izvodjenjas')
                     ->nullOnDelete();
             }

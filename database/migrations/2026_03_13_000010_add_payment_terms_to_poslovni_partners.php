@@ -9,8 +9,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('poslovni_partners', function (Blueprint $table) {
-            $table->unsignedInteger('broj_dana_placanja')->nullable()->after('fleksibilnost_placanja');
-            $table->date('datum_placanja')->nullable()->after('broj_dana_placanja');
+            $table->unsignedInteger('broj_dana_placanja')->nullable();
+            $table->date('datum_placanja')->nullable();
         });
     }
 

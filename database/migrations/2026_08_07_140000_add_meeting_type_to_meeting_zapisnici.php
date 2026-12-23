@@ -14,7 +14,7 @@ return new class extends Migration
 
         if (! Schema::hasColumn('meeting_zapisnici', 'meeting_type')) {
             Schema::table('meeting_zapisnici', function (Blueprint $table) {
-                $table->string('meeting_type', 32)->default('koordinacioni')->after('title');
+                $table->string('meeting_type', 32)->default('koordinacioni');
             });
         }
     }

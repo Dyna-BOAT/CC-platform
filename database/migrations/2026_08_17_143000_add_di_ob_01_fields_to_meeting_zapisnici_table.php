@@ -9,14 +9,14 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('meeting_zapisnici', function (Blueprint $table) {
-            $table->string('meeting_number', 50)->nullable()->after('title');
-            $table->string('storage_location')->default('Server')->after('location');
-            $table->time('start_time')->nullable()->after('storage_location');
-            $table->time('end_time')->nullable()->after('start_time');
-            $table->text('absent_participants')->nullable()->after('participants');
-            $table->date('record_date')->nullable()->after('meeting_date');
-            $table->string('prepared_by')->nullable()->after('action_items');
-            $table->text('distribution_list')->nullable()->after('prepared_by');
+            $table->string('meeting_number', 50)->nullable();
+            $table->string('storage_location')->default('Server');
+            $table->time('start_time')->nullable();
+            $table->time('end_time')->nullable();
+            $table->text('absent_participants')->nullable();
+            $table->date('record_date')->nullable();
+            $table->string('prepared_by')->nullable();
+            $table->text('distribution_list')->nullable();
         });
     }
 

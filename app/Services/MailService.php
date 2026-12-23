@@ -373,7 +373,10 @@ class MailService
     {
         // dd($attachments);
         $user = $sender ?: Auth::user();
-        $fromName = $user->name ?? 'Structura Concept';
+        $fromName = trim((string) ($user->name ?? ''));
+        if ($fromName === '') {
+            $fromName = app(CompanyBrandService::class)->displayName();
+        }
         $boundaryMixed = uniqid('mix_', true);
         $boundaryAlt = uniqid('alt_', true);
 

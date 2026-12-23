@@ -11,7 +11,7 @@ return new class extends Migration {
             $table->id();
             $table->string('message');
             $table->string('color')->nullable();
-            $table->string('type')->defeault('info');
+            $table->string('type')->default('info');
 
             // Relacije
             $table->foreignId('project_folder_id')

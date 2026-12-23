@@ -10,7 +10,7 @@ return new class extends Migration
     {
         if (Schema::hasTable('offer_comparison_bids') && ! Schema::hasColumn('offer_comparison_bids', 'selected_sheets')) {
             Schema::table('offer_comparison_bids', function (Blueprint $table) {
-                $table->json('selected_sheets')->nullable()->after('sort_order');
+                $table->json('selected_sheets')->nullable();
             });
         }
 

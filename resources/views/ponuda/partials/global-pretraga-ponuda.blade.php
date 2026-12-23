@@ -165,7 +165,7 @@
                     </tbody>
                 </table>
             </div>
-            {{ $ponudePretraga->links('pagination.custom') }}
+            {!! $ponudePretraga->links('pagination.custom') !!}
             @include('ponuda.partials.email-delivery-modal')
             @once
                 @include('ponuda.partials.gmail-replies-modal')

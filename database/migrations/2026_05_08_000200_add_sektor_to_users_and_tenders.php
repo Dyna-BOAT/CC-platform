@@ -11,12 +11,12 @@ return new class extends Migration {
             // Sektor (npr. "Tehnicka priprema", "Opremanje", "Gradjevina", "MEP"...).
             // Default null = vidi sve sektore. "Tehnicka priprema" se takodje
             // tretira kao "vidi sve" (jer rukovodilac sluzbe TP pokriva sve sektore).
-            $table->string('sektor', 100)->nullable()->after('email_greeting');
+            $table->string('sektor', 100)->nullable();
             $table->index('sektor');
         });
 
         Schema::table('tenders', function (Blueprint $table) {
-            $table->string('sektor', 100)->nullable()->after('vrsta_projekta');
+            $table->string('sektor', 100)->nullable();
             $table->index('sektor');
         });
     }

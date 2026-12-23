@@ -67,7 +67,7 @@
                                 @if($ownOffer)
                                     @foreach($documents as $document)
                                         @if($document->google_file_id)
-                                            <a href="https://drive.google.com/file/d/{{ $document->google_file_id }}/view" target="_blank" rel="noopener">{{ $document->filename }}</a><br>
+                                            <a href="{{ $document->storedFileOpenUrl($document->google_file_id) }}" target="_blank" rel="noopener">{{ $document->filename }}</a><br>
                                         @else
                                             <span>{{ $document->filename }}</span><br>
                                         @endif

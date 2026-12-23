@@ -11,7 +11,7 @@ return new class extends Migration
         if (Schema::hasTable('situacija_izlazna')) {
             Schema::table('situacija_izlazna', function (Blueprint $table) {
                 if (!Schema::hasColumn('situacija_izlazna', 'tip')) {
-                    $table->string('tip', 50)->nullable()->after('id');
+                    $table->string('tip', 50)->nullable();
                     $table->index('tip');
                 }
             });
@@ -20,11 +20,11 @@ return new class extends Migration
         if (Schema::hasTable('situacija_ulazna')) {
             Schema::table('situacija_ulazna', function (Blueprint $table) {
                 if (!Schema::hasColumn('situacija_ulazna', 'tip')) {
-                    $table->string('tip', 50)->nullable()->after('id');
+                    $table->string('tip', 50)->nullable();
                     $table->index('tip');
                 }
                 if (!Schema::hasColumn('situacija_ulazna', 'vrednost')) {
-                    $table->decimal('vrednost', 15, 2)->nullable()->after('procenat_izvedenih_radova');
+                    $table->decimal('vrednost', 15, 2)->nullable();
                 }
             });
         }

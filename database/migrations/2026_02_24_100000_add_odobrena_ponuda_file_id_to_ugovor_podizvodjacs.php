@@ -16,7 +16,7 @@ return new class extends Migration
         }
 
         Schema::table('ugovor_podizvodjacs', function (Blueprint $table) {
-            $table->unsignedBigInteger('odobrena_ponuda_file_id')->nullable()->after('plan_ugovaranja_id');
+            $table->unsignedBigInteger('odobrena_ponuda_file_id')->nullable();
             if (Schema::hasTable('plan_ugovaranja_files')) {
                 $table->foreign('odobrena_ponuda_file_id')
                     ->references('id')

@@ -12,9 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('dinamika_izvodjenjas', function (Blueprint $table) {
-            $table->string('import_file_name')->nullable()->after('verzija_br');
-            $table->string('import_file_google_id')->nullable()->after('import_file_name');
-            $table->timestamp('import_date')->nullable()->after('import_file_google_id');
+            $table->string('import_file_name')->nullable();
+            $table->string('import_file_google_id')->nullable();
+            $table->timestamp('import_date')->nullable();
         });
     }
 

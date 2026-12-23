@@ -6,7 +6,8 @@
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}?v=2">
     <link rel="apple-touch-icon" href="{{ asset('favicon.png') }}?v=2">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title inertia>Structura Concept</title>
+    <title inertia>{{ $companyBrandName ?? 'Structura Concept' }}</title>
+    <meta name="company-brand" content="{{ $companyBrandName ?? 'Structura Concept' }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -38,7 +39,7 @@
 
         <footer class="bg-white border-top mt-auto">
             <div class="container py-3 d-flex justify-content-between align-items-center">
-                <div class="small text-muted">&copy; {{ date('Y') }} Structura Portal</div>
+                <div class="small text-muted">&copy; {{ date('Y') }} {{ $companyBrandName ?? 'Structura Concept' }}</div>
                 <div>
                     <nav class="d-flex gap-3 small">
                         @auth

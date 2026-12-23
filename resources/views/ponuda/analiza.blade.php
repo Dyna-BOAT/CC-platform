@@ -293,8 +293,9 @@
                                         );
                                         $docNameLower = strtolower((string) ($doc->filename ?? ''));
                                         $docIsInlinePreview = (bool) preg_match('/\.(pdf|png|jpe?g|webp|gif)$/i', $docNameLower);
+                                        $docIsLocal = \App\Services\Ponude\LocalPonudaFileStore::isLocalId($doc->google_file_id);
                                         $docPreviewUrl = $doc->google_file_id
-                                            ? ($docIsInlinePreview
+                                            ? (($docIsInlinePreview || $docIsLocal)
                                                 ? url('/analiza-ponuda/anotacija/'.$doc->id.'/preview')
                                                 : 'https://drive.google.com/file/d/'.$doc->google_file_id.'/view?usp=sharing')
                                             : '#';
@@ -361,7 +362,7 @@
 
                                         <div class="analiza-doc-actions">
                                             @if($doc->saglasnost_google_file_id)
-                                            <a href="https://drive.google.com/open?id={{ $doc->saglasnost_google_file_id }}" target="_blank" class="btn btn-sm btn-outline-success" title="Otvori saglasnost">
+                                            <a href="{{ $doc->saglasnostOpenUrl() }}" target="_blank" class="btn btn-sm btn-outline-success" title="Otvori saglasnost">
                                                 <i class="bi bi-check2-circle"></i> Saglasnost
                                             </a>
                                             @else
@@ -370,12 +371,12 @@
                                             </button>
                                             @endif
                                             @if(!empty($doc->revizija_google_file_id))
-                                            <a href="https://drive.google.com/open?id={{ $doc->revizija_google_file_id }}" target="_blank" class="btn btn-sm btn-outline-warning" title="Otvori reviziju">
+                                            <a href="{{ $doc->storedFileOpenUrl($doc->revizija_google_file_id, 'revizija') }}" target="_blank" class="btn btn-sm btn-outline-warning" title="Otvori reviziju">
                                                 <i class="bi bi-arrow-repeat"></i> Revizija
                                             </a>
                                             @endif
                                             @if(!empty($doc->odbijena_google_file_id))
-                                            <a href="https://drive.google.com/open?id={{ $doc->odbijena_google_file_id }}" target="_blank" class="btn btn-sm btn-outline-danger" title="Otvori anotiranu odbijenu ponudu">
+                                            <a href="{{ $doc->storedFileOpenUrl($doc->odbijena_google_file_id, 'odbijena') }}" target="_blank" class="btn btn-sm btn-outline-danger" title="Otvori anotiranu odbijenu ponudu">
                                                 <i class="bi bi-x-circle"></i> Odbijena
                                             </a>
                                             @endif

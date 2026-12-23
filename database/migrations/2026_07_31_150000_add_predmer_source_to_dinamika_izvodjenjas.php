@@ -14,10 +14,10 @@ return new class extends Migration
 
         Schema::table('dinamika_izvodjenjas', function (Blueprint $table) {
             if (! Schema::hasColumn('dinamika_izvodjenjas', 'predmer_source_sheet')) {
-                $table->string('predmer_source_sheet', 191)->nullable()->after('pozicija_predmera');
+                $table->string('predmer_source_sheet', 191)->nullable();
             }
             if (! Schema::hasColumn('dinamika_izvodjenjas', 'predmer_prepare_draft_id')) {
-                $table->unsignedBigInteger('predmer_prepare_draft_id')->nullable()->after('predmer_source_sheet');
+                $table->unsignedBigInteger('predmer_prepare_draft_id')->nullable();
             }
         });
     }

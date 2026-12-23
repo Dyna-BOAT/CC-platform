@@ -12,11 +12,11 @@ return new class extends Migration
 
         Schema::table($table, function (Blueprint $t) use ($table) {
             if (!Schema::hasColumn($table, 'reminder_at')) {
-                $t->dateTime('reminder_at')->nullable()->after('status');
+                $t->dateTime('reminder_at')->nullable();
                 $t->index('reminder_at');
             }
             if (!Schema::hasColumn($table, 'reminder_sent_at')) {
-                $t->dateTime('reminder_sent_at')->nullable()->after('reminder_at');
+                $t->dateTime('reminder_sent_at')->nullable();
                 $t->index('reminder_sent_at');
             }
         });

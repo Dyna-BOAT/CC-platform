@@ -16,7 +16,7 @@ return new class extends Migration
         }
 
         Schema::table('tender_dokumentacija_analizas', function (Blueprint $table) {
-            $table->json('position_comparison')->nullable()->after('selected_sources');
+            $table->json('position_comparison')->nullable();
         });
     }
 

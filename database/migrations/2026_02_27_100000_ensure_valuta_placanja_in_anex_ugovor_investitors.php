@@ -10,7 +10,7 @@ return new class extends Migration
     {
         if (Schema::hasTable('anex_ugovor_investitors') && !Schema::hasColumn('anex_ugovor_investitors', 'valuta_placanja')) {
             Schema::table('anex_ugovor_investitors', function (Blueprint $table) {
-                $table->string('valuta_placanja', 10)->nullable()->after('kraj');
+                $table->string('valuta_placanja', 10)->nullable();
             });
         }
     }

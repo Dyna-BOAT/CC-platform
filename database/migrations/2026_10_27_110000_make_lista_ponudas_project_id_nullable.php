@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -12,6 +13,14 @@ return new class extends Migration
     public function up(): void
     {
         if (! Schema::hasTable('lista_ponudas') || ! Schema::hasColumn('lista_ponudas', 'project_id')) {
+            return;
+        }
+
+        if (Schema::getConnection()->getDriverName() === 'sqlite') {
+            Schema::table('lista_ponudas', function (Blueprint $table) {
+                $table->unsignedBigInteger('project_id')->nullable()->change();
+            });
+
             return;
         }
 

@@ -10,7 +10,7 @@ return new class extends Migration {
         Schema::table('dinamika_izvodjenjas', function (Blueprint $table) {
             $table->string('tip_verzije', 20)
                 ->nullable()
-                ->after('verzija_br');
+                ;
         });
     }
 

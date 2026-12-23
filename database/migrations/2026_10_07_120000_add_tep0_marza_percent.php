@@ -10,12 +10,12 @@ return new class extends Migration
     {
         if (Schema::hasTable('tenders') && ! Schema::hasColumn('tenders', 'tep0_marza_percent')) {
             Schema::table('tenders', function (Blueprint $table) {
-                $table->decimal('tep0_marza_percent', 8, 4)->nullable()->after('tep0_opsti_trosak_gradilista');
+                $table->decimal('tep0_marza_percent', 8, 4)->nullable();
             });
         }
         if (Schema::hasTable('project_licna_kartas') && ! Schema::hasColumn('project_licna_kartas', 'tep0_marza_percent')) {
             Schema::table('project_licna_kartas', function (Blueprint $table) {
-                $table->decimal('tep0_marza_percent', 8, 4)->nullable()->after('tep0_opsti_trosak_gradilista');
+                $table->decimal('tep0_marza_percent', 8, 4)->nullable();
             });
         }
     }

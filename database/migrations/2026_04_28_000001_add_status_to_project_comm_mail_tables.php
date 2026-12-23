@@ -12,7 +12,7 @@ return new class extends Migration
         if (Schema::hasColumn($table, 'status')) return;
 
         Schema::table($table, function (Blueprint $table) {
-            $table->string('status', 30)->default('poslato')->after('body');
+            $table->string('status', 30)->default('poslato');
             $table->index('status');
         });
     }

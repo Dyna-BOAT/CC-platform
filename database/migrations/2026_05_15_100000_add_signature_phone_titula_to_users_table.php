@@ -8,8 +8,8 @@ return new class extends Migration {
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table) {
-            $table->string('signature_phone', 80)->nullable()->after('email_greeting');
-            $table->string('signature_titula', 255)->nullable()->after('signature_phone');
+            $table->string('signature_phone', 80)->nullable();
+            $table->string('signature_titula', 255)->nullable();
         });
     }
 

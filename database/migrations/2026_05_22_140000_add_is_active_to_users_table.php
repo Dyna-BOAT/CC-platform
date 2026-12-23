@@ -13,7 +13,7 @@ return new class extends Migration
         }
 
         Schema::table('users', function (Blueprint $table) {
-            $table->boolean('is_active')->default(true)->after('email');
+            $table->boolean('is_active')->default(true);
         });
     }
 

@@ -14,10 +14,10 @@ return new class extends Migration
 
         Schema::table('poslovni_partners', function (Blueprint $table) {
             if (! Schema::hasColumn('poslovni_partners', 'email_upiti_sent_count')) {
-                $table->unsignedInteger('email_upiti_sent_count')->default(0)->after('email');
+                $table->unsignedInteger('email_upiti_sent_count')->default(0);
             }
             if (! Schema::hasColumn('poslovni_partners', 'email_upiti_last_sent_at')) {
-                $table->timestamp('email_upiti_last_sent_at')->nullable()->after('email_upiti_sent_count');
+                $table->timestamp('email_upiti_last_sent_at')->nullable();
             }
         });
     }
